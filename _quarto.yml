@@ -19,7 +19,14 @@ project:
   - notebooks/coherent_structures.qmd
   - notebooks/coherent_structures_code.py
   - notebooks/coherent_structures_exercise.py
+  - notebooks/reduced_order_modeling.qmd
+  - notebooks/reduced_order_modeling_code.py
+  - notebooks/reduced_order_modeling_exercise.py
   resources:
+  - notebooks/reduced_order_modeling_exercise.py
+  - notebooks/reduced_order_modeling_code.py
+  - notebooks/media/podi-*.png
+  - notebooks/media/rom-*.svg
   - notebooks/media/coherent-*.svg
   - notebooks/media/coherent-piv-*.mp4
   - notebooks/media/coherent-piv-*.png
@@ -171,6 +178,15 @@ website:
           text: Practice
         - href: notebooks/coherent_structures_code.py
           text: Complementary code
+
+      - section: Reduced-order modeling
+        contents:
+        - href: notebooks/reduced_order_modeling.qmd
+          text: Lecture
+        - href: notebooks/reduced_order_modeling_code.py
+          text: Complementary code
+        - href: notebooks/reduced_order_modeling_exercise.py
+          text: Practice
 
     - section: Optional material and worked examples
       contents:

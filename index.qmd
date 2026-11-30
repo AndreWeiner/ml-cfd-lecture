@@ -18,7 +18,7 @@ The course continues to grow as new topics are added and existing materials are 
 | 3 | Surrogate models for discrete predictions | [Read](notebooks/bubble_path_classification.py) | [Code](notebooks/bubble_path_classification_code.py) | [Exercises](notebooks/bubble_path_classification_exercise.py) | [Slides](https://andreweiner.github.io/ml-cfd-slides/bubble_path_classification.html) |
 | 4 | Surrogate models for continuous predictions | [Read](notebooks/mass_transfer_regression.py) | [Code](notebooks/mass_transfer_regression_code.py) | [Exercises](notebooks/mass_transfer_regression_exercise.py) | [Slides](https://andreweiner.github.io/ml-cfd-slides/mass_transfer_regression.html) |
 | 5 | Analysis of coherent structures | [Read](notebooks/coherent_structures.qmd) | [Code](notebooks/coherent_structures_code.py) | [Exercises](notebooks/coherent_structures_exercise.py) | [Slides](https://andreweiner.github.io/ml-cfd-slides/coherent_structures.html) |
-| 6 | Reduced-order modeling | | | | |
+| 6 | Reduced-order modeling | [Read](notebooks/reduced_order_modeling.qmd) | [Code](notebooks/reduced_order_modeling_code.py) | [Exercises](notebooks/reduced_order_modeling_exercise.py) | [Slides](https://andreweiner.github.io/ml-cfd-slides/reduced_order_modeling.html) |
 | 7 | Bayesian optimization and exploration | | | | |
 | 8 | Data assimilation | | | | |
 | 9 | Active flow control | | | | |

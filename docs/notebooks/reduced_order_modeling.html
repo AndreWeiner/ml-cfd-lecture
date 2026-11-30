@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Reduced-order modeling – Machine Learning in Fluid Mechanics</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-b85bc7c33db8c58e0ec93c3465666fed.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-bef53a435fa9deb9018fac7b5c06cf9f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-b164dce217d8d0b484465d0fb8432922.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../quarto.css">
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-dark"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = true;
+    const darkModeDefault = authorPrefersDark;
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="../index.html" class="navbar-brand navbar-brand-logo">
+    <img src="../images/TUD_Logo_RGB_horizontal_schwarz_en.svg" alt="TU Dresden — Dresden University of Technology" class="navbar-logo light-content">
+    <img src="../images/TUD-white.svg" alt="TU Dresden — Dresden University of Technology" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">Machine Learning in Fluid Mechanics</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="../index.html" aria-current="page"> 
+<span class="menu-text">Course overview</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../notebooks/lecture_00.html">Lectures and exercises</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling.html">Reduced-order modeling</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling.html">Lecture</a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Overview</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Lectures and exercises</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/lecture_00.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How to learn with generative AI</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Course overview and motivation</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/ml_cfd_intro.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Lecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/system_setup.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Introduction to machine learning</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/ml_intro.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Lecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/ml_intro_exercise.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Surrogate models for discrete predictions</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/bubble_path_classification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Lecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/bubble_path_classification_exercise.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Surrogate models for continuous predictions</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/mass_transfer_regression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Lecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/mass_transfer_regression_exercise.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/mass_transfer_regression_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Complementary code</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Analysis of coherent structures</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/coherent_structures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Lecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/coherent_structures_exercise.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/coherent_structures_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Complementary code</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true">
+ <span class="menu-text">Reduced-order modeling</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/reduced_order_modeling.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Lecture</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/reduced_order_modeling_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Complementary code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/reduced_order_modeling_exercise.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optional material and worked examples</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/python_intro.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting started with Python</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/neural_network_training.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Training neural networks</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/bubble_path_classification_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bubble regime classification</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../notebooks/mass_transfer_regression_code.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bubble surrogate modeling</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#learning-objectives" id="toc-learning-objectives" class="nav-link active" data-scroll-target="#learning-objectives">Learning objectives</a></li>
+  <li><a href="#why-reduce-the-order-of-a-flow-model" id="toc-why-reduce-the-order-of-a-flow-model" class="nav-link" data-scroll-target="#why-reduce-the-order-of-a-flow-model">Why reduce the order of a flow model?</a>
+  <ul class="collapse">
+  <li><a href="#from-snapshots-to-predictions" id="toc-from-snapshots-to-predictions" class="nav-link" data-scroll-target="#from-snapshots-to-predictions">From snapshots to predictions</a></li>
+  </ul></li>
+  <li><a href="#what-information-does-the-predictor-need" id="toc-what-information-does-the-predictor-need" class="nav-link" data-scroll-target="#what-information-does-the-predictor-need">What information does the predictor need?</a>
+  <ul class="collapse">
+  <li><a href="#a-field-at-a-new-operating-point" id="toc-a-field-at-a-new-operating-point" class="nav-link" data-scroll-target="#a-field-at-a-new-operating-point">A field at a new operating point</a></li>
+  <li><a href="#a-field-at-a-later-time" id="toc-a-field-at-a-later-time" class="nav-link" data-scroll-target="#a-field-at-a-later-time">A field at a later time</a></li>
+  <li><a href="#parameters-and-forcing-in-a-rollout" id="toc-parameters-and-forcing-in-a-rollout" class="nav-link" data-scroll-target="#parameters-and-forcing-in-a-rollout">Parameters and forcing in a rollout</a></li>
+  </ul></li>
+  <li><a href="#pod-with-interpolation" id="toc-pod-with-interpolation" class="nav-link" data-scroll-target="#pod-with-interpolation">POD with interpolation</a>
+  <ul class="collapse">
+  <li><a href="#the-prediction-problem" id="toc-the-prediction-problem" class="nav-link" data-scroll-target="#the-prediction-problem">The prediction problem</a></li>
+  <li><a href="#how-does-incidence-change-the-flow" id="toc-how-does-incidence-change-the-flow" class="nav-link" data-scroll-target="#how-does-incidence-change-the-flow">How does incidence change the flow?</a></li>
+  <li><a href="#from-three-fields-to-one-snapshot" id="toc-from-three-fields-to-one-snapshot" class="nav-link" data-scroll-target="#from-three-fields-to-one-snapshot">From three fields to one snapshot</a></li>
+  <li><a href="#why-weight-the-pod-by-cell-volume" id="toc-why-weight-the-pod-by-cell-volume" class="nav-link" data-scroll-target="#why-weight-the-pod-by-cell-volume">Why weight the POD by cell volume?</a></li>
+  <li><a href="#what-do-we-need-to-interpolate" id="toc-what-do-we-need-to-interpolate" class="nav-link" data-scroll-target="#what-do-we-need-to-interpolate">What do we need to interpolate?</a></li>
+  <li><a href="#reconstructing-the-five-degree-flow" id="toc-reconstructing-the-five-degree-flow" class="nav-link" data-scroll-target="#reconstructing-the-five-degree-flow">Reconstructing the five-degree flow</a></li>
+  </ul></li>
+  <li><a href="#time-dependent-reduced-order-models" id="toc-time-dependent-reduced-order-models" class="nav-link" data-scroll-target="#time-dependent-reduced-order-models">Time-dependent reduced-order models</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../notebooks/lecture_00.html">Lectures and exercises</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling.html">Reduced-order modeling</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling.html">Lecture</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Reduced-order modeling</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="learning-objectives" class="level2">
+<h2 class="anchored" data-anchor-id="learning-objectives">Learning objectives</h2>
+<p>After this lecture, we should be able to:</p>
+<ul>
+<li>Identify the inputs a reduced model needs for a steady parameter query or a time-dependent forecast, including prescribed forcing.</li>
+<li>Assemble dimensionless velocity and pressure snapshots on a finite-volume mesh and explain how cell-volume weighting affects the POD basis.</li>
+<li>Use singular values and modal coefficients to choose a reduced representation and compare coefficient interpolants using training cases.</li>
+<li>Reconstruct a flow field at a new operating point and assess its accuracy against an independent CFD calculation.</li>
+</ul>
+</section>
+<section id="why-reduce-the-order-of-a-flow-model" class="level2">
+<h2 class="anchored" data-anchor-id="why-reduce-the-order-of-a-flow-model">Why reduce the order of a flow model?</h2>
+<p>Suppose we have computed the steady pressure field around an airfoil at several angles of attack. A designer now asks what happens at an angle between two of our simulations. Running CFD again would give us another full field. If the question comes up hundreds of times during a design study, can we reuse what we already know about how the pressure distribution changes?</p>
+<p>In the <a href="../notebooks/coherent_structures.html">previous lecture</a>, we saw that a few spatial modes can describe much of the variation in a sequence of flow fields. If we store the modes and their coefficients, we can reconstruct a snapshot. To answer the designer’s question, we need one more ingredient: a way to <strong>predict the coefficients for a case we have not computed</strong>. The cost of building that predictor and collecting its training data is paid up front. The potential saving comes when we evaluate it repeatedly <span class="citation" data-cites="benner2015parametric">(<a href="#ref-benner2015parametric" role="doc-biblioref">Benner et al. 2015</a>)</span>.</p>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="Definition of a reduced-order model">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition of a reduced-order model
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>reduced-order model</strong> (ROM) approximates the behavior of a system using fewer independent state variables. For the flow-field predictions in this lecture, the ROM represents a full state <span class="math inline">\(\mathbf{x}\)</span> by a short vector of coordinates <span class="math inline">\(\mathbf{z}\)</span>, predicts those coordinates for a new condition or time, and reconstructs an approximate flow field from them.</p>
+</div>
+</div>
+<p>The first distinction is what we want to predict. For a steady airfoil flow, we seek one field at a specified operating point. For an unsteady airfoil flow, we seek a sequence of fields. In the latter case, two further questions determine the model inputs. Do the operating conditions vary between runs? Do we prescribe a forcing signal during each run?</p>
+<p><img src="media/rom-families-light.svg" class="light-content img-fluid" style="width:100.0%" alt="Five ROM families branch from steady or time-dependent predictions. Time-dependent models may include parameters, forcing, both, or neither."> <img src="media/rom-families-dark.svg" class="dark-content img-fluid" style="width:100.0%" alt="Five ROM families branch from steady or time-dependent predictions. Time-dependent models may include parameters, forcing, both, or neither."></p>
+<section id="from-snapshots-to-predictions" class="level3">
+<h3 class="anchored" data-anchor-id="from-snapshots-to-predictions">From snapshots to predictions</h3>
+<ol type="1">
+<li><strong>Reduce the dimension.</strong> We collect the field values of one snapshot in a vector <span class="math inline">\(\mathbf{x}\)</span> of length <span class="math inline">\(M\)</span>. An encoder <span class="math inline">\(E\)</span> maps it to <span class="math inline">\(\mathbf{z}=E(\mathbf{x})\)</span> with only <span class="math inline">\(r\)</span> entries, where <span class="math inline">\(r\ll M\)</span>. For proper orthogonal decomposition (POD), these entries are the coefficients of the retained modes. The space in which <span class="math inline">\(\mathbf{z}\)</span> lives is the <em>latent space</em>.</li>
+<li><strong>Predict in the latent space.</strong> Each training snapshot gives us a target <span class="math inline">\(\mathbf{z}_i=E(\mathbf{x}_i)\)</span>. We pair it with the information <span class="math inline">\(\mathbf{q}_i\)</span> that would be available when making that prediction. For a steady field, this might be the angle of attack. For a forecast, it might be the preceding latent state and a prescribed input. We fit a predictor <span class="math inline">\(g\)</span> to these pairs. Given a new query <span class="math inline">\(\mathbf{q}\)</span>, we can then estimate the unknown coordinates as <span class="math inline">\(\hat{\mathbf{z}}=g(\mathbf{q})\)</span>. A classifier can also use latent coordinates to identify a buffet regime or select a regime-specific predictor. Reconstructing an individual pressure field still requires an estimate of its coordinates.</li>
+<li><strong>Reconstruct the state.</strong> A decoder <span class="math inline">\(D\)</span> maps the predicted coordinates back to the grid, giving <span class="math inline">\(\hat{\mathbf{x}}=D(\hat{\mathbf{z}})\)</span>. For POD of mean-subtracted snapshots this amounts to adding the predicted weighted sum of modes to the mean field. Even exact coefficients leave a reconstruction error if the discarded modes contain part of the field.</li>
+</ol>
+<p><img src="media/rom-workflow-light.svg" class="light-content img-fluid" style="width:100.0%" alt="Training pairs a query with the coordinates of an observed snapshot. At prediction, a new query gives estimated coordinates and a reconstructed field."> <img src="media/rom-workflow-dark.svg" class="dark-content img-fluid" style="width:100.0%" alt="Training pairs a query with the coordinates of an observed snapshot. At prediction, a new query gives estimated coordinates and a reconstructed field."></p>
+<p>For a new steady operating point, we already know the query from the specified conditions. For an autoregressive forecast, we first encode the initial state, then use predicted coordinates to construct subsequent queries. In both cases we can reconstruct a field whenever we need it. Another way to obtain a reduced predictor is to project the governing equations onto a reduced basis <span class="citation" data-cites="benner2015parametric">(<a href="#ref-benner2015parametric" role="doc-biblioref">Benner et al. 2015</a>)</span>.</p>
+</section>
+</section>
+<section id="what-information-does-the-predictor-need" class="level2">
+<h2 class="anchored" data-anchor-id="what-information-does-the-predictor-need">What information does the predictor need?</h2>
+<section id="a-field-at-a-new-operating-point" class="level3">
+<h3 class="anchored" data-anchor-id="a-field-at-a-new-operating-point">A field at a new operating point</h3>
+<p>For steady airfoil flow, let <span class="math inline">\(\boldsymbol{\mu}=(\alpha,M_\infty,Re)\)</span> collect the angle of attack, freestream Mach number, and Reynolds number. We assume a single steady solution on the branch of interest. Each training simulation or experiment gives us a field <span class="math inline">\(\mathbf{x}_i\)</span> paired with its operating point <span class="math inline">\(\boldsymbol{\mu}_i\)</span>. After encoding the fields, we fit a map <span class="math inline">\(g\)</span> to the pairs <span class="math inline">\((\boldsymbol{\mu}_i,\mathbf{z}_i)\)</span>. A prediction then takes the form</p>
+<p><span class="math display">\[
+\hat{\mathbf{z}}=g(\boldsymbol{\mu}), \qquad \hat{\mathbf{x}}=D(\hat{\mathbf{z}}).
+\]</span></p>
+<p>This is a <strong>steady parametric ROM</strong>. One example is POD with interpolation (PODI), where a radial basis function interpolant predicts each modal coefficient. We can check its accuracy by withholding entire operating points inside the sampled region and comparing reconstructed fields with the corresponding reference fields. Predicting beyond that region is extrapolation.</p>
+</section>
+<section id="a-field-at-a-later-time" class="level3">
+<h3 class="anchored" data-anchor-id="a-field-at-a-later-time">A field at a later time</h3>
+<p>Now suppose the airfoil is held fixed and the flow exhibits transonic buffet. Even at constant operating conditions the shock can oscillate. A single steady field cannot tell us where the shock will be a few time steps from now. We use time-ordered snapshots and initialize a predictor from the observed state. In the simplest <strong>autoregressive</strong> model, each predicted state becomes the input to the next step:</p>
+<p><span class="math display">\[
+\mathbf{z}_0=E(\mathbf{x}_0),\qquad \hat{\mathbf{z}}_1=F(\mathbf{z}_0),\qquad
+\hat{\mathbf{z}}_2=F(\hat{\mathbf{z}}_1),\qquad \ldots
+\]</span></p>
+<p>The resulting sequence is a <em>rollout</em>. A linear example is reduced dynamic mode decomposition (DMD), with <span class="math inline">\(F(\mathbf{z})=\mathbf{A}\mathbf{z}\)</span>. A predictor can also use several past states. This is especially helpful with a probe signal: the same pressure value can occur on both the rising and falling parts of an oscillation. Several consecutive measurements can distinguish those phases. With probe data alone the decoder can reconstruct the measured signal; recovering a spatial field additionally requires a relationship between the probes and that field. In a rollout, errors in the predicted phase can accumulate even when individual one-step predictions are accurate.</p>
+</section>
+<section id="parameters-and-forcing-in-a-rollout" class="level3">
+<h3 class="anchored" data-anchor-id="parameters-and-forcing-in-a-rollout">Parameters and forcing in a rollout</h3>
+<p>A <strong>parameter</strong> describes an operating condition held fixed during one trajectory. A <strong>forcing input</strong> is supplied to the model as the trajectory unfolds and can change from one step to the next. The distinction depends on the experiment. For a pitching airfoil, we can write the incidence as <span class="math inline">\(\alpha(t)=\bar\alpha+u(t)\)</span>. The mean incidence <span class="math inline">\(\bar\alpha\)</span> can be a parameter, while the prescribed pitch displacement <span class="math inline">\(u(t)\)</span> is a forcing history.</p>
+<p>The four time-dependent cases answer different questions about the same airfoil:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Operating conditions</th>
+<th style="text-align: left;">Question</th>
+<th style="text-align: left;">Example latent predictor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Fixed, unforced</td>
+<td style="text-align: left;">Given the current buffet state, where will the shock be next?</td>
+<td style="text-align: left;">DMD fitted at one operating point.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Fixed, forced</td>
+<td style="text-align: left;">How does the flow respond to a prescribed pitching motion?</td>
+<td style="text-align: left;">DMD with control (DMDc), <span class="math inline">\(\hat{\mathbf{z}}_{k+1}=\mathbf{A}\mathbf{z}_k+\mathbf{b}u_k\)</span>, uses the imposed input during each interval <span class="citation" data-cites="proctor2016dmdc">(<a href="#ref-proctor2016dmdc" role="doc-biblioref">Proctor et al. 2016</a>)</span>.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Parametric, unforced</td>
+<td style="text-align: left;">How do the frequency and amplitude of buffet change with Mach number and mean incidence?</td>
+<td style="text-align: left;">A parameter-conditioned autoregressor takes <span class="math inline">\(\mathbf{z}_k\)</span> and <span class="math inline">\(\boldsymbol{\mu}\)</span> as inputs and is fitted to trajectories at several operating points.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Parametric, forced</td>
+<td style="text-align: left;">How does the response to the same pitching maneuver change with Mach number?</td>
+<td style="text-align: left;">A parameter-dependent DMDc model uses reduced operators <span class="math inline">\(\mathbf{A}(\boldsymbol{\mu})\)</span> and <span class="math inline">\(\mathbf{b}(\boldsymbol{\mu})\)</span> in a common coordinate system.</td>
+</tr>
+</tbody>
+</table>
+<p>For a forced forecast we need the future input sequence, whether it comes from a prescribed motion or from a controller that chooses the next action during the rollout. For a parametric forecast we supply the operating point once and keep it fixed. An experiment can involve both: in a pitching study we can vary the Mach number between runs and apply a different pitch command at each time step within a run.</p>
+<p>The flowTorch library supports reduced-order modeling of fluid flows <span class="citation" data-cites="weiner2021flowtorch">(<a href="#ref-weiner2021flowtorch" role="doc-biblioref">Weiner and Semaan 2021</a>)</span>. Its ROM subpackage follows the same organization <span class="citation" data-cites="flowtorch2026rom">(<a href="#ref-flowtorch2026rom" role="doc-biblioref"><span class="nocase">flowTorch contributors</span> 2026</a>)</span>. It separates the encoder and decoder from the latent predictor, and distinguishes parameter-tagged snapshots, time trajectories, and trajectories with forcing. Its prediction interface lets a model specify which inputs it needs. We will use these distinctions when we turn to individual algorithms.</p>
+</section>
+</section>
+<section id="pod-with-interpolation" class="level2">
+<h2 class="anchored" data-anchor-id="pod-with-interpolation">POD with interpolation</h2>
+<section id="the-prediction-problem" class="level3">
+<h3 class="anchored" data-anchor-id="the-prediction-problem">The prediction problem</h3>
+<p>Suppose we know the steady flow past an airfoil at angles of attack of <span class="math inline">\(0^\circ\)</span>, <span class="math inline">\(2^\circ\)</span>, <span class="math inline">\(4^\circ\)</span>, <span class="math inline">\(6^\circ\)</span>, and <span class="math inline">\(8^\circ\)</span>. Can we predict the two in-plane velocity components and the pressure at <span class="math inline">\(5^\circ\)</span>? We use <strong>proper orthogonal decomposition with interpolation</strong> (PODI): the CFD snapshots provide spatial patterns shared across the operating points, and an interpolant predicts how strongly each pattern contributes at a new angle.</p>
+<p>Our example is the steady, incompressible <code>simpleFoam/airFoil2D</code> case in OpenFOAM v2606. The chord joins the leading and trailing edges of the airfoil. Its length on the supplied mesh is <span class="math inline">\(c\approx35.05\,\mathrm{m}\)</span>. We keep the geometry, kinematic viscosity (<span class="math inline">\(10^{-5}\,\mathrm{m^2/s}\)</span>), and freestream speed (<span class="math inline">\(U_\infty=26\,\mathrm{m/s}\)</span>) fixed and vary the direction of the incoming flow. We measure <span class="math inline">\(\alpha\)</span> counterclockwise from the mesh chord to the incoming velocity vector. The chord is inclined by <span class="math inline">\(\beta\approx-0.50^\circ\)</span> to the mesh <span class="math inline">\(x\)</span> axis, so the imposed vector is <span class="math inline">\(U_\infty(\cos(\beta+\alpha),\sin(\beta+\alpha),0)\)</span>. The sketch exaggerates the angle for clarity.</p>
+<p><img src="media/podi-setup-light.png" class="light-content img-fluid" style="width:100.0%" alt="Airfoil outline from the tutorial mesh, chord length, incoming velocity and angle measured from the chord."> <img src="media/podi-setup-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Airfoil outline from the tutorial mesh, chord length, incoming velocity and angle measured from the chord."></p>
+<p>The chord-based Reynolds number is <span class="math inline">\(Re_c=U_\infty c/\nu\approx9.11\times10^7\)</span>. It stays fixed as we rotate the freestream. For air with an assumed speed of sound of <span class="math inline">\(a_\infty=343\,\mathrm{m/s}\)</span>, the corresponding freestream Mach number would be <span class="math inline">\(M_\infty=U_\infty/a_\infty\approx0.076\)</span>. The incompressible solver has no speed-of-sound input, so this Mach number gives a physical scale for the example.</p>
+<div class="callout callout-style-default callout-note no-icon callout-titled" title="Why we use this tutorial">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Why we use this tutorial
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The two-dimensional mesh has 10,720 cells, and each steady solve took about two seconds on one CPU core. This makes it practical to generate the training cases and an independent comparison case during an exercise. We use the tutorial to assess how well PODI reproduces the CFD fields on this mesh. Production aerodynamic predictions would require further evidence, including mesh convergence and validation against measurements.</p>
+</div>
+</div>
+</section>
+<section id="how-does-incidence-change-the-flow" class="level3">
+<h3 class="anchored" data-anchor-id="how-does-incidence-change-the-flow">How does incidence change the flow?</h3>
+<p>The columns below show converged CFD solutions at <span class="math inline">\(0^\circ\)</span>, <span class="math inline">\(4^\circ\)</span>, and <span class="math inline">\(8^\circ\)</span>. We divide both mesh-axis velocity components by the same freestream speed <span class="math inline">\(U_\infty\)</span> and the kinematic pressure by <span class="math inline">\(U_\infty^2\)</span>. The color limits stay fixed across each row, so a change in color between columns represents a change in the field.</p>
+<p><img src="media/podi-incidence-light.png" class="light-content img-fluid" style="width:100.0%" alt="Dimensionless streamwise velocity, transverse velocity and kinematic pressure at zero, four and eight degrees of incidence."> <img src="media/podi-incidence-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Dimensionless streamwise velocity, transverse velocity and kinematic pressure at zero, four and eight degrees of incidence."></p>
+<p>At zero incidence, pressure and streamwise velocity look similar above and below the nose. The transverse velocity changes sign as the incoming flow divides around the airfoil. As incidence increases, the flow accelerates more strongly over the upper surface near the leading edge. The region of low pressure there becomes more pronounced, while the high-pressure region around the nose shifts toward the lower surface. The transverse velocity also reflects the imposed change in direction: even far upstream its value varies with incidence. Our reduced model must capture both this change in the incoming velocity and the local redistribution around the airfoil.</p>
+</section>
+<section id="from-three-fields-to-one-snapshot" class="level3">
+<h3 class="anchored" data-anchor-id="from-three-fields-to-one-snapshot">From three fields to one snapshot</h3>
+<p>Let <span class="math inline">\(i=1,\ldots,P\)</span> index the <span class="math inline">\(P=10{,}720\)</span> mesh cells and let <span class="math inline">\(j=1,\ldots,N\)</span> index the <span class="math inline">\(N=5\)</span> training angles in increasing order. For the solution at angle <span class="math inline">\(\alpha_j\)</span>, cell <span class="math inline">\(i\)</span> supplies three scalar values: the two mesh-axis velocities <span class="math inline">\(u_{x,i}^{(j)}\)</span> and <span class="math inline">\(u_{y,i}^{(j)}\)</span>, and the kinematic pressure <span class="math inline">\(p_i^{(j)}\)</span>. We use the same cell numbering and pressure reference in every run.</p>
+<p>To construct snapshot <span class="math inline">\(j\)</span>, we first read the streamwise velocity in cell order, from cell 1 through cell <span class="math inline">\(P\)</span>. We repeat this for the transverse velocity and then for pressure. Dividing by the respective freestream scales before stacking gives one dimensionless column vector:</p>
+<p><span class="math display">\[
+\mathbf{x}_j =
+\left[
+\underbrace{\frac{u_{x,1}^{(j)}}{U_\infty},\ldots,
+            \frac{u_{x,P}^{(j)}}{U_\infty}}_{P\text{ streamwise velocities}},\;
+\underbrace{\frac{u_{y,1}^{(j)}}{U_\infty},\ldots,
+            \frac{u_{y,P}^{(j)}}{U_\infty}}_{P\text{ transverse velocities}},\;
+\underbrace{\frac{p_1^{(j)}}{U_\infty^2},\ldots,
+            \frac{p_P^{(j)}}{U_\infty^2}}_{P\text{ pressures}}
+\right]^{\mathsf T}
+\in\mathbb R^{M},\qquad M=3P=32{,}160.
+\]</span></p>
+<p>For example, the three values from <strong>cell 1</strong> occupy rows <strong>1</strong>, <strong>10,721</strong>, and <strong>21,441</strong> of the same column. The last row, <strong>32,160</strong>, contains the normalized pressure in cell 10,720. Placing the five snapshot columns side by side gives the data matrix</p>
+<p><span class="math display">\[
+\mathbf{X} =
+\begin{bmatrix}\mathbf{x}_1 &amp; \mathbf{x}_2 &amp; \mathbf{x}_3 &amp; \mathbf{x}_4 &amp; \mathbf{x}_5\end{bmatrix}
+\in\mathbb R^{M\times N}=\mathbb R^{32{,}160\times5}.
+\]</span></p>
+<p>Reading down column <span class="math inline">\(j\)</span> gives the full state at one angle. Reading across a row gives one quantity in one cell as the angle changes. We subtract the training mean <span class="math inline">\(\bar{\mathbf{x}}=\frac{1}{N}\sum_{j=1}^{N}\mathbf{x}_j\)</span> from each column to form the centered matrix <span class="math inline">\(\mathbf{X}_c\)</span>. We reserve the five-degree field for evaluating the prediction.</p>
+</section>
+<section id="why-weight-the-pod-by-cell-volume" class="level3">
+<h3 class="anchored" data-anchor-id="why-weight-the-pod-by-cell-volume">Why weight the POD by cell volume?</h3>
+<p>Imagine subdividing a cell into four equal cells while leaving a field approximation and its local error unchanged. In an unweighted sum of squared errors, this region would now count four times as much. Such a norm gives regions of high mesh density, including the region close to the airfoil, extra influence simply because we sample them more often. Weighting each contribution by its cell volume instead approximates a spatial integral: the four smaller contributions add up to the original one.</p>
+<p>We use volume fractions <span class="math inline">\(w_i=V_i/\sum_{k=1}^P V_k\)</span> and repeat them for each dimensionless field. With <span class="math inline">\(\mathbf{W}_c=\operatorname{diag}(w_1,\ldots,w_P)\)</span> and <span class="math inline">\(\mathbf{W}=\operatorname{diag}(\mathbf{W}_c,\mathbf{W}_c,\mathbf{W}_c)\)</span>, the squared norm <span class="math inline">\(\mathbf{e}^\mathsf{T}\mathbf{W}\mathbf{e}\)</span> sums the volume-averaged squared errors in the three components. This reduces mesh-density bias. It also specifies what we value: over this large external domain the far field occupies considerable volume. Accuracy at the airfoil wall would call for a separate local assessment.</p>
+<p>We compute the thin SVD of the weighted, centered snapshots and retain the first <span class="math inline">\(r\)</span> directions:</p>
+<p><span class="math display">\[
+\mathbf{W}^{1/2}\mathbf{X}_c=\mathbf{Q}\boldsymbol{\Sigma} \mathbf{V}^\mathsf{T},\qquad
+\boldsymbol{\Phi}_r=\mathbf{W}^{-1/2}\mathbf{Q}_r,\qquad
+\mathbf{Z}=\boldsymbol{\Phi}_r^\mathsf{T}\mathbf{W}\mathbf{X}_c=\boldsymbol{\Sigma}_r\mathbf{V}_r^\mathsf{T}.
+\]</span></p>
+<p>The coefficient matrix <span class="math inline">\(\mathbf{Z}\)</span> plays the same role as <span class="math inline">\(\mathbf{Y}\)</span> in the coherent-structures lecture: each row follows one mode across snapshots. Here each column corresponds to an angle of attack.</p>
+<p>A column of <span class="math inline">\(\boldsymbol{\Phi}_r\)</span> is a <strong>joint mode</strong>. Splitting it into three blocks gives spatial patterns for <span class="math inline">\(u_x/U_\infty\)</span>, <span class="math inline">\(u_y/U_\infty\)</span>, and <span class="math inline">\(p/U_\infty^2\)</span>. The same coefficient multiplies all three blocks. The figure shows the two leading modes near the airfoil; the basis was computed over the entire mesh. Each panel has its own symmetric color limits so that weaker components remain visible. The sign of a mode is conventional: reversing it and its coefficient together gives the same reconstruction.</p>
+<p><img src="media/podi-modes-light.png" class="light-content img-fluid" style="width:100.0%" alt="The velocity and pressure blocks of each of the two leading volume-weighted POD modes."> <img src="media/podi-modes-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="The velocity and pressure blocks of each of the two leading volume-weighted POD modes."></p>
+</section>
+<section id="what-do-we-need-to-interpolate" class="level3">
+<h3 class="anchored" data-anchor-id="what-do-we-need-to-interpolate">What do we need to interpolate?</h3>
+<p>The singular values measure the size of the training variation in each modal direction. Five centered snapshots give at most four nonzero singular values, shown below on a logarithmic scale. The first two modes capture <span class="math inline">\(\sum_{i=1}^{2}\sigma_i^2/\sum_i\sigma_i^2=99.934\%\)</span> of the <strong>centered, volume-weighted training variation</strong>. We retain these two modes for prediction.</p>
+<p><img src="media/podi-coefficients-light.png" class="light-content img-fluid" style="width:100.0%" alt="Four resolved singular values and the two retained coefficients at the five training angles, with piecewise linear interpolants."> <img src="media/podi-coefficients-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Four resolved singular values and the two retained coefficients at the five training angles, with piecewise linear interpolants."></p>
+<p>The markers in the two coefficient panels are the entries of the rows of <span class="math inline">\(\mathbf{Z}\)</span>. The first coefficient grows almost linearly with angle. The second is smaller and turns over near <span class="math inline">\(4^\circ\)</span>. Its separate vertical scale makes that curvature visible. We compare two simple regressors: straight lines joining adjacent markers and a single quadratic least-squares fit for each coefficient. To choose between them, we successively omit <span class="math inline">\(2^\circ\)</span>, <span class="math inline">\(4^\circ\)</span>, and <span class="math inline">\(6^\circ\)</span>, refit the mean, rank-two basis, and regressor to the four remaining cases, and predict the omitted field. The average dimensionless error <span class="math inline">\(\|\hat{\mathbf{x}}-\mathbf{x}\|_{\mathbf{W}}\)</span> is 0.00237 for piecewise linear interpolation and 0.00239 for the quadratic. These scores are close; we use the simpler local interpolant shown in the figure. The independent <span class="math inline">\(5^\circ\)</span> case is still unused.</p>
+</section>
+<section id="reconstructing-the-five-degree-flow" class="level3">
+<h3 class="anchored" data-anchor-id="reconstructing-the-five-degree-flow">Reconstructing the five-degree flow</h3>
+<p>Five degrees is halfway between two training angles. We interpolate both modal coefficients, decode them, and add back the mean:</p>
+<p><span class="math display">\[
+\hat{\mathbf{z}}(5^\circ)=\tfrac12 \mathbf{z}(4^\circ)+\tfrac12 \mathbf{z}(6^\circ),\qquad
+\hat{\mathbf{x}}(5^\circ)=\bar{\mathbf{x}}+\boldsymbol{\Phi}_2\hat{\mathbf{z}}(5^\circ).
+\]</span></p>
+<p>We split <span class="math inline">\(\hat{\mathbf{x}}\)</span> into three consecutive blocks of length <span class="math inline">\(P\)</span>, giving <span class="math inline">\(\hat u_x/U_\infty\)</span>, <span class="math inline">\(\hat u_y/U_\infty\)</span>, and <span class="math inline">\(\hat p/U_\infty^2\)</span>. The independent CFD solution at <span class="math inline">\(5^\circ\)</span> uses the same scales. For example, the signed pressure difference in the last column is <span class="math inline">\((\hat p-p_{\rm CFD})/U_\infty^2\)</span>.</p>
+<p><img src="media/podi-comparison-light.png" class="light-content img-fluid" style="width:100.0%" alt="Five-degree CFD and PODI velocity and pressure fields, with signed prediction-minus-CFD differences in dimensionless form."> <img src="media/podi-comparison-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Five-degree CFD and PODI velocity and pressure fields, with signed prediction-minus-CFD differences in dimensionless form."></p>
+<p>Each row uses matching limits for CFD and PODI. The difference column uses a smaller symmetric scale for the dimensionless error. Coordinates in the spatial plots are measured from the mesh leading edge along the mesh axes and divided by <span class="math inline">\(c\)</span>. The plots zoom in on the airfoil. Over the <strong>whole mesh</strong>, the volume-weighted relative errors are <strong>0.134% for <span class="math inline">\(u_x\)</span>, 0.123% for <span class="math inline">\(u_y\)</span>, and 0.236% for <span class="math inline">\(p\)</span></strong>, each normalized by the weighted norm of its own CFD reference field. The <a href="../notebooks/reduced_order_modeling_code.html">code companion</a> reproduces the cases, the interpolation check, and all five figures.</p>
+</section>
+</section>
+<section id="time-dependent-reduced-order-models" class="level2">
+<h2 class="anchored" data-anchor-id="time-dependent-reduced-order-models">Time-dependent reduced-order models</h2>
+<p>This section will be added soon.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-benner2015parametric" class="csl-entry" role="listitem">
+Benner, Peter, Serkan Gugercin, and Karen Willcox. 2015. <span>“A Survey of Projection-Based Model Reduction Methods for Parametric Dynamical Systems.”</span> <em>SIAM Review</em> 57 (4): 483–531. <a href="https://doi.org/10.1137/130932715">https://doi.org/10.1137/130932715</a>.
+</div>
+<div id="ref-flowtorch2026rom" class="csl-entry" role="listitem">
+<span class="nocase">flowTorch contributors</span>. 2026. <em><span class="nocase">flowTorch</span> Reduced-Order Modeling Subpackage</em>. Software source code. <a href="https://github.com/AndreWeiner/flowtorch/tree/edafcdcce8746da9ad35b8ae1af84121cfd9c94c/flowtorch/rom">https://github.com/AndreWeiner/flowtorch/tree/edafcdcce8746da9ad35b8ae1af84121cfd9c94c/flowtorch/rom</a>.
+</div>
+<div id="ref-proctor2016dmdc" class="csl-entry" role="listitem">
+Proctor, Joshua L., Steven L. Brunton, and J. Nathan Kutz. 2016. <span>“Dynamic Mode Decomposition with Control.”</span> <em>SIAM Journal on Applied Dynamical Systems</em> 15 (1): 142–61. <a href="https://doi.org/10.1137/15M1013857">https://doi.org/10.1137/15M1013857</a>.
+</div>
+<div id="ref-weiner2021flowtorch" class="csl-entry" role="listitem">
+Weiner, Andre, and Richard Semaan. 2021. <span>“<span class="nocase">flowTorch</span>: A Python Library for Analysis and Reduced-Order Modeling of Fluid Flows.”</span> <em>Journal of Open Source Software</em> 6 (68): 3860. <a href="https://doi.org/10.21105/joss.03860">https://doi.org/10.21105/joss.03860</a>.
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

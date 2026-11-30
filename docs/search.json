@@ -553,39 +553,6 @@
     ]
   },
   {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "Machine Learning in Fluid Mechanics",
-    "section": "",
-    "text": "Lecture notes and exercises from the Institute of Fluid Mechanics at TU Dresden.\nThe course was established in 2020 at TU Braunschweig by Dr. Andre Weiner, drawing on his research in machine learning for fluid mechanics. It has been taught at TU Dresden since 2023. Its development previously received support through TU Braunschweig’s ProDiGI funding scheme, funded by the Foundation for Innovation in Higher Education.\nThe course continues to grow as new topics are added and existing materials are revised and kept up to date. Its content is closely connected to current research at the Institute of Fluid Mechanics.",
-    "crumbs": [
-      "Course overview",
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#lectures-and-exercises",
-    "href": "index.html#lectures-and-exercises",
-    "title": "Machine Learning in Fluid Mechanics",
-    "section": "Lectures and exercises",
-    "text": "Lectures and exercises\n\n\n\nIndex\nTopic\nLecture\nCode\nExercise\nSlides\n\n\n\n\n0\nHow to learn with generative AI\nRead\n—\n—\n—\n\n\n1\nCourse overview and motivation\nRead\nCode\nExercises\nSlides\n\n\n2\nIntroduction to machine learning\nRead\nCode\nExercises\nSlides\n\n\n3\nSurrogate models for discrete predictions\nRead\nCode\nExercises\nSlides\n\n\n4\nSurrogate models for continuous predictions\nRead\nCode\nExercises\nSlides\n\n\n5\nAnalysis of coherent structures\nRead\nCode\nExercises\nSlides\n\n\n6\nReduced-order modeling\n\n\n\n\n\n\n7\nBayesian optimization and exploration\n\n\n\n\n\n\n8\nData assimilation\n\n\n\n\n\n\n9\nActive flow control",
-    "crumbs": [
-      "Course overview",
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#optional-material",
-    "href": "index.html#optional-material",
-    "title": "Machine Learning in Fluid Mechanics",
-    "section": "Optional material and worked examples",
-    "text": "Optional material and worked examples\nUse the background material to refresh your Python skills. The worked examples complement the lectures by showing how to implement and run the methods.\n\n\n\nMaterial\nNotebook\n\n\n\n\nGetting started with Python\nRead\n\n\nTraining neural networks\nRead\n\n\nBubble regime classification from digitized observations\nWorked example\n\n\nBubble surrogate modeling with Basilisk, PyTorch, and OpenFOAM\nWorked example",
-    "crumbs": [
-      "Course overview",
-      "Overview"
-    ]
-  },
-  {
     "objectID": "notebooks/ml_cfd_intro.html",
     "href": "notebooks/ml_cfd_intro.html",
     "title": "Course overview and motivation",
@@ -1464,6 +1431,275 @@
       "Lectures and exercises",
       "Analysis of coherent structures",
       "Practice"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_exercise.html",
+    "href": "notebooks/reduced_order_modeling_exercise.html",
+    "title": "Predicting airfoil flow across angle of attack and Reynolds number",
+    "section": "",
+    "text": "This work is licensed under a Creative Commons Attribution 4.0 International License.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Practice"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_exercise.html#learning-objectives",
+    "href": "notebooks/reduced_order_modeling_exercise.html#learning-objectives",
+    "title": "Predicting airfoil flow across angle of attack and Reynolds number",
+    "section": "Learning objectives",
+    "text": "Learning objectives\nThe lecture predicted a steady airfoil flow at a new angle of attack. What if the angle is familiar but the Reynolds number changes? In this exercise we extend the same model to both inputs. By the end we should be able to design a two-parameter CFD sample, fit a shared POD basis, and test whether the second input improves predictions of velocity and pressure.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Practice"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_exercise.html#files-and-preparation",
+    "href": "notebooks/reduced_order_modeling_exercise.html#files-and-preparation",
+    "title": "Predicting airfoil flow across angle of attack and Reynolds number",
+    "section": "Files and preparation",
+    "text": "Files and preparation\nStart from a working copy of the code companion. It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its original five-degree example first. Use the same course environment and source OpenFOAM’s etc/bashrc before starting the notebook.\nDownload exercise source",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Practice"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_exercise.html#part-1-theory",
+    "href": "notebooks/reduced_order_modeling_exercise.html#part-1-theory",
+    "title": "Predicting airfoil flow across angle of attack and Reynolds number",
+    "section": "Part 1 — Theory",
+    "text": "Part 1 — Theory\n\nTask 1 — Design the parameter study\n\nStarting with \\(Re_c=U_\\infty c/\\nu\\), derive the viscosity needed for a prescribed \\(Re_c\\) at fixed mesh and freestream speed. Use the companion’s measured chord, \\(U_\\infty=26\\,\\mathrm{m/s}\\), and the tutorial viscosity \\(\\nu_0=10^{-5}\\,\\mathrm{m^2/s}\\) to calculate the reference \\(Re_0\\). What happens to the viscosity if we halve \\(Re_c\\)?\nUse \\(s=Re_c/Re_0\\) as the second coordinate. Sketch the training grid and the two test points from the starter cell below. Which test point isolates interpolation in Reynolds number? Which requires interpolation in both coordinates?\nPredict where a change in viscosity might be easiest to see. Why could a difference close to the airfoil be difficult to detect in a volume-weighted error over the whole domain?\n\n\nfrom itertools import product\nimport numpy as np\n#\nangles_deg = np.array([0., 2., 4., 6., 8.])\nre_factors = np.array([0.5, 1.0, 1.5])\ntraining_points = list(product(angles_deg, re_factors))\ntest_points = [(4., 0.75), (5., 1.25)]\n#\n\n\n\nTask 2 — Decide what one snapshot represents\nWrite the discrete state vector for one parameter pair, using the lecture’s ordering of \\(u_x/U_\\infty\\), \\(u_y/U_\\infty\\), and \\(p/U_\\infty^2\\). Give the dimensions of the training matrix \\(\\mathbf{X}\\) for this grid. Explain why the two new test cases must be excluded when computing the training mean, modes, and modal coefficients.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Practice"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_exercise.html#part-2-practical-project",
+    "href": "notebooks/reduced_order_modeling_exercise.html#part-2-practical-project",
+    "title": "Predicting airfoil flow across angle of attack and Reynolds number",
+    "section": "Part 2 — Practical project",
+    "text": "Part 2 — Practical project\n\nTask 3 — Extend the OpenFOAM case generator\n\nAdapt solve(angle) to accept angle and re_factor. Give each parameter pair its own case directory. In that copy, set nu in constant/transportProperties before calling simpleFoam. Reuse the companion’s mesh and velocity boundary conditions, including its mesh-chord angle correction.\nUse the same ratio of freestream Spalart–Allmaras working viscosity to molecular viscosity as in the reference tutorial. Its initial and freestream nuTilda are \\(0.14\\,\\mathrm{m^2/s}\\) at \\(\\nu_0\\). Scale them by \\(\\nu/\\nu_0\\), keeping the wall value zero. Inspect 0/nuTilda after mesh renumbering: the freestream entries on both patches can contain explicit values. Check the written dictionaries for one nonreference case.\nFirst reproduce the training case \\((0^\\circ,1)\\). Keep its converged snapshot as the first training column and run the remaining 14 parameter pairs. Record angle, target and realized \\(Re_c\\), viscosity, and the iteration at which the SIMPLE residual criteria were met. Use the final converged field for each pair.\n\n\n\nTask 4 — Interpolate in the parameter plane\n\nAssemble one training matrix in the order of training_points. Fit a single volume-weighted POD basis and start with two modes so that you can compare with the lecture. Plot the singular values and report the fraction of centered training variation retained.\nFor each retained mode, arrange its 15 coefficients on a five-by-three grid, with angle along the first axis. Plot each coefficient against angle, with one curve per Reynolds number. Which mode responds most visibly to a change in \\(s\\)? Compare the actual coefficient scales when interpreting the curves.\nImplement bilinear interpolation on this rectangular grid. For each coefficient, interpolate first between the two enclosing angles on each neighboring Reynolds-number slice, then between the resulting values in \\(s\\). Verify that querying the training points recovers their stored coefficients. Why can a reconstructed training field still differ from CFD?\n\n\n\nTask 5 — Does the Reynolds-number input improve the prediction?\n\nPredict both held-out cases with your two-parameter ROM. For comparison, build an angle-only baseline using the same basis and training mean, but interpolate its coefficients using only the \\(s=1\\) slice. This keeps the decoder identical and tests the effect of supplying Reynolds number to the predictor.\nRun independent CFD reference solutions at the two test points. For each field and model, report the volume-weighted relative error using the corresponding CFD component as the denominator. At the second point, show CFD, the two-parameter prediction, and their signed difference for all three dimensionless quantities. Match color limits for CFD and prediction and label the error scale separately.\nLet \\(\\mathbf{x}\\) be the dimensionless CFD snapshot, \\(\\mathbf{x}_{\\mathrm{proj}}\\) its reconstruction from the projected coefficients, and \\(\\hat{\\mathbf{x}}\\) the two-parameter prediction. For each test case, compute the truncation, interpolation, and total errors in the joint norm \\(\\|\\mathbf{e}\\|_{\\mathbf{W}}=\\sqrt{\\mathbf{e}^{\\mathsf{T}}\\mathbf{W}\\mathbf{e}}\\) from the lecture. Check the orthogonality identity \\[\n\\|\\mathbf{x}-\\hat{\\mathbf{x}}\\|_{\\mathbf{W}}^2\n=\\|\\mathbf{x}-\\mathbf{x}_{\\mathrm{proj}}\\|_{\\mathbf{W}}^2\n+\\|\\mathbf{x}_{\\mathrm{proj}}-\\hat{\\mathbf{x}}\\|_{\\mathbf{W}}^2.\n\\]\nWhich contribution is larger at each test point? Use the joint errors to decide whether to test additional modes or improve coefficient interpolation first. Use the componentwise relative errors and the near-airfoil plots from step 2 to identify which fields and regions are harder to predict.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Practice"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html",
+    "href": "notebooks/reduced_order_modeling.html",
+    "title": "Reduced-order modeling",
+    "section": "",
+    "text": "After this lecture, we should be able to:\n\nIdentify the inputs a reduced model needs for a steady parameter query or a time-dependent forecast, including prescribed forcing.\nAssemble dimensionless velocity and pressure snapshots on a finite-volume mesh and explain how cell-volume weighting affects the POD basis.\nUse singular values and modal coefficients to choose a reduced representation and compare coefficient interpolants using training cases.\nReconstruct a flow field at a new operating point and assess its accuracy against an independent CFD calculation.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html#learning-objectives",
+    "href": "notebooks/reduced_order_modeling.html#learning-objectives",
+    "title": "Reduced-order modeling",
+    "section": "",
+    "text": "After this lecture, we should be able to:\n\nIdentify the inputs a reduced model needs for a steady parameter query or a time-dependent forecast, including prescribed forcing.\nAssemble dimensionless velocity and pressure snapshots on a finite-volume mesh and explain how cell-volume weighting affects the POD basis.\nUse singular values and modal coefficients to choose a reduced representation and compare coefficient interpolants using training cases.\nReconstruct a flow field at a new operating point and assess its accuracy against an independent CFD calculation.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html#why-reduce-the-order-of-a-flow-model",
+    "href": "notebooks/reduced_order_modeling.html#why-reduce-the-order-of-a-flow-model",
+    "title": "Reduced-order modeling",
+    "section": "Why reduce the order of a flow model?",
+    "text": "Why reduce the order of a flow model?\nSuppose we have computed the steady pressure field around an airfoil at several angles of attack. A designer now asks what happens at an angle between two of our simulations. Running CFD again would give us another full field. If the question comes up hundreds of times during a design study, can we reuse what we already know about how the pressure distribution changes?\nIn the previous lecture, we saw that a few spatial modes can describe much of the variation in a sequence of flow fields. If we store the modes and their coefficients, we can reconstruct a snapshot. To answer the designer’s question, we need one more ingredient: a way to predict the coefficients for a case we have not computed. The cost of building that predictor and collecting its training data is paid up front. The potential saving comes when we evaluate it repeatedly (Benner et al. 2015).\n\n\n\n\n\n\nNoteDefinition of a reduced-order model\n\n\n\nA reduced-order model (ROM) approximates the behavior of a system using fewer independent state variables. For the flow-field predictions in this lecture, the ROM represents a full state \\(\\mathbf{x}\\) by a short vector of coordinates \\(\\mathbf{z}\\), predicts those coordinates for a new condition or time, and reconstructs an approximate flow field from them.\n\n\nThe first distinction is what we want to predict. For a steady airfoil flow, we seek one field at a specified operating point. For an unsteady airfoil flow, we seek a sequence of fields. In the latter case, two further questions determine the model inputs. Do the operating conditions vary between runs? Do we prescribe a forcing signal during each run?\n \n\nFrom snapshots to predictions\n\nReduce the dimension. We collect the field values of one snapshot in a vector \\(\\mathbf{x}\\) of length \\(M\\). An encoder \\(E\\) maps it to \\(\\mathbf{z}=E(\\mathbf{x})\\) with only \\(r\\) entries, where \\(r\\ll M\\). For proper orthogonal decomposition (POD), these entries are the coefficients of the retained modes. The space in which \\(\\mathbf{z}\\) lives is the latent space.\nPredict in the latent space. Each training snapshot gives us a target \\(\\mathbf{z}_i=E(\\mathbf{x}_i)\\). We pair it with the information \\(\\mathbf{q}_i\\) that would be available when making that prediction. For a steady field, this might be the angle of attack. For a forecast, it might be the preceding latent state and a prescribed input. We fit a predictor \\(g\\) to these pairs. Given a new query \\(\\mathbf{q}\\), we can then estimate the unknown coordinates as \\(\\hat{\\mathbf{z}}=g(\\mathbf{q})\\). A classifier can also use latent coordinates to identify a buffet regime or select a regime-specific predictor. Reconstructing an individual pressure field still requires an estimate of its coordinates.\nReconstruct the state. A decoder \\(D\\) maps the predicted coordinates back to the grid, giving \\(\\hat{\\mathbf{x}}=D(\\hat{\\mathbf{z}})\\). For POD of mean-subtracted snapshots this amounts to adding the predicted weighted sum of modes to the mean field. Even exact coefficients leave a reconstruction error if the discarded modes contain part of the field.\n\n \nFor a new steady operating point, we already know the query from the specified conditions. For an autoregressive forecast, we first encode the initial state, then use predicted coordinates to construct subsequent queries. In both cases we can reconstruct a field whenever we need it. Another way to obtain a reduced predictor is to project the governing equations onto a reduced basis (Benner et al. 2015).",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html#what-information-does-the-predictor-need",
+    "href": "notebooks/reduced_order_modeling.html#what-information-does-the-predictor-need",
+    "title": "Reduced-order modeling",
+    "section": "What information does the predictor need?",
+    "text": "What information does the predictor need?\n\nA field at a new operating point\nFor steady airfoil flow, let \\(\\boldsymbol{\\mu}=(\\alpha,M_\\infty,Re)\\) collect the angle of attack, freestream Mach number, and Reynolds number. We assume a single steady solution on the branch of interest. Each training simulation or experiment gives us a field \\(\\mathbf{x}_i\\) paired with its operating point \\(\\boldsymbol{\\mu}_i\\). After encoding the fields, we fit a map \\(g\\) to the pairs \\((\\boldsymbol{\\mu}_i,\\mathbf{z}_i)\\). A prediction then takes the form\n\\[\n\\hat{\\mathbf{z}}=g(\\boldsymbol{\\mu}), \\qquad \\hat{\\mathbf{x}}=D(\\hat{\\mathbf{z}}).\n\\]\nThis is a steady parametric ROM. One example is POD with interpolation (PODI), where a radial basis function interpolant predicts each modal coefficient. We can check its accuracy by withholding entire operating points inside the sampled region and comparing reconstructed fields with the corresponding reference fields. Predicting beyond that region is extrapolation.\n\n\nA field at a later time\nNow suppose the airfoil is held fixed and the flow exhibits transonic buffet. Even at constant operating conditions the shock can oscillate. A single steady field cannot tell us where the shock will be a few time steps from now. We use time-ordered snapshots and initialize a predictor from the observed state. In the simplest autoregressive model, each predicted state becomes the input to the next step:\n\\[\n\\mathbf{z}_0=E(\\mathbf{x}_0),\\qquad \\hat{\\mathbf{z}}_1=F(\\mathbf{z}_0),\\qquad\n\\hat{\\mathbf{z}}_2=F(\\hat{\\mathbf{z}}_1),\\qquad \\ldots\n\\]\nThe resulting sequence is a rollout. A linear example is reduced dynamic mode decomposition (DMD), with \\(F(\\mathbf{z})=\\mathbf{A}\\mathbf{z}\\). A predictor can also use several past states. This is especially helpful with a probe signal: the same pressure value can occur on both the rising and falling parts of an oscillation. Several consecutive measurements can distinguish those phases. With probe data alone the decoder can reconstruct the measured signal; recovering a spatial field additionally requires a relationship between the probes and that field. In a rollout, errors in the predicted phase can accumulate even when individual one-step predictions are accurate.\n\n\nParameters and forcing in a rollout\nA parameter describes an operating condition held fixed during one trajectory. A forcing input is supplied to the model as the trajectory unfolds and can change from one step to the next. The distinction depends on the experiment. For a pitching airfoil, we can write the incidence as \\(\\alpha(t)=\\bar\\alpha+u(t)\\). The mean incidence \\(\\bar\\alpha\\) can be a parameter, while the prescribed pitch displacement \\(u(t)\\) is a forcing history.\nThe four time-dependent cases answer different questions about the same airfoil:\n\n\n\n\n\n\n\n\nOperating conditions\nQuestion\nExample latent predictor\n\n\n\n\nFixed, unforced\nGiven the current buffet state, where will the shock be next?\nDMD fitted at one operating point.\n\n\nFixed, forced\nHow does the flow respond to a prescribed pitching motion?\nDMD with control (DMDc), \\(\\hat{\\mathbf{z}}_{k+1}=\\mathbf{A}\\mathbf{z}_k+\\mathbf{b}u_k\\), uses the imposed input during each interval (Proctor et al. 2016).\n\n\nParametric, unforced\nHow do the frequency and amplitude of buffet change with Mach number and mean incidence?\nA parameter-conditioned autoregressor takes \\(\\mathbf{z}_k\\) and \\(\\boldsymbol{\\mu}\\) as inputs and is fitted to trajectories at several operating points.\n\n\nParametric, forced\nHow does the response to the same pitching maneuver change with Mach number?\nA parameter-dependent DMDc model uses reduced operators \\(\\mathbf{A}(\\boldsymbol{\\mu})\\) and \\(\\mathbf{b}(\\boldsymbol{\\mu})\\) in a common coordinate system.\n\n\n\nFor a forced forecast we need the future input sequence, whether it comes from a prescribed motion or from a controller that chooses the next action during the rollout. For a parametric forecast we supply the operating point once and keep it fixed. An experiment can involve both: in a pitching study we can vary the Mach number between runs and apply a different pitch command at each time step within a run.\nThe flowTorch library supports reduced-order modeling of fluid flows (Weiner and Semaan 2021). Its ROM subpackage follows the same organization (flowTorch contributors 2026). It separates the encoder and decoder from the latent predictor, and distinguishes parameter-tagged snapshots, time trajectories, and trajectories with forcing. Its prediction interface lets a model specify which inputs it needs. We will use these distinctions when we turn to individual algorithms.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html#pod-with-interpolation",
+    "href": "notebooks/reduced_order_modeling.html#pod-with-interpolation",
+    "title": "Reduced-order modeling",
+    "section": "POD with interpolation",
+    "text": "POD with interpolation\n\nThe prediction problem\nSuppose we know the steady flow past an airfoil at angles of attack of \\(0^\\circ\\), \\(2^\\circ\\), \\(4^\\circ\\), \\(6^\\circ\\), and \\(8^\\circ\\). Can we predict the two in-plane velocity components and the pressure at \\(5^\\circ\\)? We use proper orthogonal decomposition with interpolation (PODI): the CFD snapshots provide spatial patterns shared across the operating points, and an interpolant predicts how strongly each pattern contributes at a new angle.\nOur example is the steady, incompressible simpleFoam/airFoil2D case in OpenFOAM v2606. The chord joins the leading and trailing edges of the airfoil. Its length on the supplied mesh is \\(c\\approx35.05\\,\\mathrm{m}\\). We keep the geometry, kinematic viscosity (\\(10^{-5}\\,\\mathrm{m^2/s}\\)), and freestream speed (\\(U_\\infty=26\\,\\mathrm{m/s}\\)) fixed and vary the direction of the incoming flow. We measure \\(\\alpha\\) counterclockwise from the mesh chord to the incoming velocity vector. The chord is inclined by \\(\\beta\\approx-0.50^\\circ\\) to the mesh \\(x\\) axis, so the imposed vector is \\(U_\\infty(\\cos(\\beta+\\alpha),\\sin(\\beta+\\alpha),0)\\). The sketch exaggerates the angle for clarity.\n \nThe chord-based Reynolds number is \\(Re_c=U_\\infty c/\\nu\\approx9.11\\times10^7\\). It stays fixed as we rotate the freestream. For air with an assumed speed of sound of \\(a_\\infty=343\\,\\mathrm{m/s}\\), the corresponding freestream Mach number would be \\(M_\\infty=U_\\infty/a_\\infty\\approx0.076\\). The incompressible solver has no speed-of-sound input, so this Mach number gives a physical scale for the example.\n\n\n\n\n\n\nNoteWhy we use this tutorial\n\n\n\nThe two-dimensional mesh has 10,720 cells, and each steady solve took about two seconds on one CPU core. This makes it practical to generate the training cases and an independent comparison case during an exercise. We use the tutorial to assess how well PODI reproduces the CFD fields on this mesh. Production aerodynamic predictions would require further evidence, including mesh convergence and validation against measurements.\n\n\n\n\nHow does incidence change the flow?\nThe columns below show converged CFD solutions at \\(0^\\circ\\), \\(4^\\circ\\), and \\(8^\\circ\\). We divide both mesh-axis velocity components by the same freestream speed \\(U_\\infty\\) and the kinematic pressure by \\(U_\\infty^2\\). The color limits stay fixed across each row, so a change in color between columns represents a change in the field.\n \nAt zero incidence, pressure and streamwise velocity look similar above and below the nose. The transverse velocity changes sign as the incoming flow divides around the airfoil. As incidence increases, the flow accelerates more strongly over the upper surface near the leading edge. The region of low pressure there becomes more pronounced, while the high-pressure region around the nose shifts toward the lower surface. The transverse velocity also reflects the imposed change in direction: even far upstream its value varies with incidence. Our reduced model must capture both this change in the incoming velocity and the local redistribution around the airfoil.\n\n\nFrom three fields to one snapshot\nLet \\(i=1,\\ldots,P\\) index the \\(P=10{,}720\\) mesh cells and let \\(j=1,\\ldots,N\\) index the \\(N=5\\) training angles in increasing order. For the solution at angle \\(\\alpha_j\\), cell \\(i\\) supplies three scalar values: the two mesh-axis velocities \\(u_{x,i}^{(j)}\\) and \\(u_{y,i}^{(j)}\\), and the kinematic pressure \\(p_i^{(j)}\\). We use the same cell numbering and pressure reference in every run.\nTo construct snapshot \\(j\\), we first read the streamwise velocity in cell order, from cell 1 through cell \\(P\\). We repeat this for the transverse velocity and then for pressure. Dividing by the respective freestream scales before stacking gives one dimensionless column vector:\n\\[\n\\mathbf{x}_j =\n\\left[\n\\underbrace{\\frac{u_{x,1}^{(j)}}{U_\\infty},\\ldots,\n            \\frac{u_{x,P}^{(j)}}{U_\\infty}}_{P\\text{ streamwise velocities}},\\;\n\\underbrace{\\frac{u_{y,1}^{(j)}}{U_\\infty},\\ldots,\n            \\frac{u_{y,P}^{(j)}}{U_\\infty}}_{P\\text{ transverse velocities}},\\;\n\\underbrace{\\frac{p_1^{(j)}}{U_\\infty^2},\\ldots,\n            \\frac{p_P^{(j)}}{U_\\infty^2}}_{P\\text{ pressures}}\n\\right]^{\\mathsf T}\n\\in\\mathbb R^{M},\\qquad M=3P=32{,}160.\n\\]\nFor example, the three values from cell 1 occupy rows 1, 10,721, and 21,441 of the same column. The last row, 32,160, contains the normalized pressure in cell 10,720. Placing the five snapshot columns side by side gives the data matrix\n\\[\n\\mathbf{X} =\n\\begin{bmatrix}\\mathbf{x}_1 & \\mathbf{x}_2 & \\mathbf{x}_3 & \\mathbf{x}_4 & \\mathbf{x}_5\\end{bmatrix}\n\\in\\mathbb R^{M\\times N}=\\mathbb R^{32{,}160\\times5}.\n\\]\nReading down column \\(j\\) gives the full state at one angle. Reading across a row gives one quantity in one cell as the angle changes. We subtract the training mean \\(\\bar{\\mathbf{x}}=\\frac{1}{N}\\sum_{j=1}^{N}\\mathbf{x}_j\\) from each column to form the centered matrix \\(\\mathbf{X}_c\\). We reserve the five-degree field for evaluating the prediction.\n\n\nWhy weight the POD by cell volume?\nImagine subdividing a cell into four equal cells while leaving a field approximation and its local error unchanged. In an unweighted sum of squared errors, this region would now count four times as much. Such a norm gives regions of high mesh density, including the region close to the airfoil, extra influence simply because we sample them more often. Weighting each contribution by its cell volume instead approximates a spatial integral: the four smaller contributions add up to the original one.\nWe use volume fractions \\(w_i=V_i/\\sum_{k=1}^P V_k\\) and repeat them for each dimensionless field. With \\(\\mathbf{W}_c=\\operatorname{diag}(w_1,\\ldots,w_P)\\) and \\(\\mathbf{W}=\\operatorname{diag}(\\mathbf{W}_c,\\mathbf{W}_c,\\mathbf{W}_c)\\), the squared norm \\(\\mathbf{e}^\\mathsf{T}\\mathbf{W}\\mathbf{e}\\) sums the volume-averaged squared errors in the three components. This reduces mesh-density bias. It also specifies what we value: over this large external domain the far field occupies considerable volume. Accuracy at the airfoil wall would call for a separate local assessment.\nWe compute the thin SVD of the weighted, centered snapshots and retain the first \\(r\\) directions:\n\\[\n\\mathbf{W}^{1/2}\\mathbf{X}_c=\\mathbf{Q}\\boldsymbol{\\Sigma} \\mathbf{V}^\\mathsf{T},\\qquad\n\\boldsymbol{\\Phi}_r=\\mathbf{W}^{-1/2}\\mathbf{Q}_r,\\qquad\n\\mathbf{Z}=\\boldsymbol{\\Phi}_r^\\mathsf{T}\\mathbf{W}\\mathbf{X}_c=\\boldsymbol{\\Sigma}_r\\mathbf{V}_r^\\mathsf{T}.\n\\]\nThe coefficient matrix \\(\\mathbf{Z}\\) plays the same role as \\(\\mathbf{Y}\\) in the coherent-structures lecture: each row follows one mode across snapshots. Here each column corresponds to an angle of attack.\nA column of \\(\\boldsymbol{\\Phi}_r\\) is a joint mode. Splitting it into three blocks gives spatial patterns for \\(u_x/U_\\infty\\), \\(u_y/U_\\infty\\), and \\(p/U_\\infty^2\\). The same coefficient multiplies all three blocks. The figure shows the two leading modes near the airfoil; the basis was computed over the entire mesh. Each panel has its own symmetric color limits so that weaker components remain visible. The sign of a mode is conventional: reversing it and its coefficient together gives the same reconstruction.\n \n\n\nWhat do we need to interpolate?\nThe singular values measure the size of the training variation in each modal direction. Five centered snapshots give at most four nonzero singular values, shown below on a logarithmic scale. The first two modes capture \\(\\sum_{i=1}^{2}\\sigma_i^2/\\sum_i\\sigma_i^2=99.934\\%\\) of the centered, volume-weighted training variation. We retain these two modes for prediction.\n \nThe markers in the two coefficient panels are the entries of the rows of \\(\\mathbf{Z}\\). The first coefficient grows almost linearly with angle. The second is smaller and turns over near \\(4^\\circ\\). Its separate vertical scale makes that curvature visible. We compare two simple regressors: straight lines joining adjacent markers and a single quadratic least-squares fit for each coefficient. To choose between them, we successively omit \\(2^\\circ\\), \\(4^\\circ\\), and \\(6^\\circ\\), refit the mean, rank-two basis, and regressor to the four remaining cases, and predict the omitted field. The average dimensionless error \\(\\|\\hat{\\mathbf{x}}-\\mathbf{x}\\|_{\\mathbf{W}}\\) is 0.00237 for piecewise linear interpolation and 0.00239 for the quadratic. These scores are close; we use the simpler local interpolant shown in the figure. The independent \\(5^\\circ\\) case is still unused.\n\n\nReconstructing the five-degree flow\nFive degrees is halfway between two training angles. We interpolate both modal coefficients, decode them, and add back the mean:\n\\[\n\\hat{\\mathbf{z}}(5^\\circ)=\\tfrac12 \\mathbf{z}(4^\\circ)+\\tfrac12 \\mathbf{z}(6^\\circ),\\qquad\n\\hat{\\mathbf{x}}(5^\\circ)=\\bar{\\mathbf{x}}+\\boldsymbol{\\Phi}_2\\hat{\\mathbf{z}}(5^\\circ).\n\\]\nWe split \\(\\hat{\\mathbf{x}}\\) into three consecutive blocks of length \\(P\\), giving \\(\\hat u_x/U_\\infty\\), \\(\\hat u_y/U_\\infty\\), and \\(\\hat p/U_\\infty^2\\). The independent CFD solution at \\(5^\\circ\\) uses the same scales. For example, the signed pressure difference in the last column is \\((\\hat p-p_{\\rm CFD})/U_\\infty^2\\).\n \nEach row uses matching limits for CFD and PODI. The difference column uses a smaller symmetric scale for the dimensionless error. Coordinates in the spatial plots are measured from the mesh leading edge along the mesh axes and divided by \\(c\\). The plots zoom in on the airfoil. Over the whole mesh, the volume-weighted relative errors are 0.134% for \\(u_x\\), 0.123% for \\(u_y\\), and 0.236% for \\(p\\), each normalized by the weighted norm of its own CFD reference field. The code companion reproduces the cases, the interpolation check, and all five figures.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html#time-dependent-reduced-order-models",
+    "href": "notebooks/reduced_order_modeling.html#time-dependent-reduced-order-models",
+    "title": "Reduced-order modeling",
+    "section": "Time-dependent reduced-order models",
+    "text": "Time-dependent reduced-order models\nThis section will be added soon.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling.html#references",
+    "href": "notebooks/reduced_order_modeling.html#references",
+    "title": "Reduced-order modeling",
+    "section": "References",
+    "text": "References\n\n\nBenner, Peter, Serkan Gugercin, and Karen Willcox. 2015. “A Survey of Projection-Based Model Reduction Methods for Parametric Dynamical Systems.” SIAM Review 57 (4): 483–531. https://doi.org/10.1137/130932715.\n\n\nflowTorch contributors. 2026. flowTorch Reduced-Order Modeling Subpackage. Software source code. https://github.com/AndreWeiner/flowtorch/tree/edafcdcce8746da9ad35b8ae1af84121cfd9c94c/flowtorch/rom.\n\n\nProctor, Joshua L., Steven L. Brunton, and J. Nathan Kutz. 2016. “Dynamic Mode Decomposition with Control.” SIAM Journal on Applied Dynamical Systems 15 (1): 142–61. https://doi.org/10.1137/15M1013857.\n\n\nWeiner, Andre, and Richard Semaan. 2021. “flowTorch: A Python Library for Analysis and Reduced-Order Modeling of Fluid Flows.” Journal of Open Source Software 6 (68): 3860. https://doi.org/10.21105/joss.03860.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Lecture"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Machine Learning in Fluid Mechanics",
+    "section": "",
+    "text": "Lecture notes and exercises from the Institute of Fluid Mechanics at TU Dresden.\nThe course was established in 2020 at TU Braunschweig by Dr. Andre Weiner, drawing on his research in machine learning for fluid mechanics. It has been taught at TU Dresden since 2023. Its development previously received support through TU Braunschweig’s ProDiGI funding scheme, funded by the Foundation for Innovation in Higher Education.\nThe course continues to grow as new topics are added and existing materials are revised and kept up to date. Its content is closely connected to current research at the Institute of Fluid Mechanics.",
+    "crumbs": [
+      "Course overview",
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#lectures-and-exercises",
+    "href": "index.html#lectures-and-exercises",
+    "title": "Machine Learning in Fluid Mechanics",
+    "section": "Lectures and exercises",
+    "text": "Lectures and exercises\n\n\n\nIndex\nTopic\nLecture\nCode\nExercise\nSlides\n\n\n\n\n0\nHow to learn with generative AI\nRead\n—\n—\n—\n\n\n1\nCourse overview and motivation\nRead\nCode\nExercises\nSlides\n\n\n2\nIntroduction to machine learning\nRead\nCode\nExercises\nSlides\n\n\n3\nSurrogate models for discrete predictions\nRead\nCode\nExercises\nSlides\n\n\n4\nSurrogate models for continuous predictions\nRead\nCode\nExercises\nSlides\n\n\n5\nAnalysis of coherent structures\nRead\nCode\nExercises\nSlides\n\n\n6\nReduced-order modeling\nRead\nCode\nExercises\nSlides\n\n\n7\nBayesian optimization and exploration\n\n\n\n\n\n\n8\nData assimilation\n\n\n\n\n\n\n9\nActive flow control",
+    "crumbs": [
+      "Course overview",
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html",
+    "href": "notebooks/reduced_order_modeling_code.html",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "",
+    "text": "We predict both in-plane velocity components and the kinematic pressure at an intermediate angle of attack. The lecture develops the equations. To reproduce the example, we source OpenFOAM.com v2606’s etc/bashrc in the shell that starts Python or Jupyter. The cells require NumPy, Matplotlib, and LaTeX. For standalone use, save all three Python files below in one directory and run python reduced_order_modeling_code.py there. This writes five figures, each in light and dark versions, to media/.\nDownload Python source Download figure style Download figure utilities",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html#prepare-a-common-mesh",
+    "href": "notebooks/reduced_order_modeling_code.html#prepare-a-common-mesh",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "Prepare a common mesh",
+    "text": "Prepare a common mesh\nThe tutorial ships a two-dimensional airfoil mesh. We copy it into a fresh temporary directory, renumber it once to order the faces, then use that identical mesh and cell numbering for every snapshot.\n\nimport os\nimport re\nimport shutil\nimport subprocess\nimport tempfile\nimport time\nfrom pathlib import Path\n\nimport numpy as np\n\nassert os.environ.get(\"WM_PROJECT_VERSION\", \"\").lstrip(\"v\") == \"2606\"\ntutorial = Path(os.environ[\"FOAM_TUTORIALS\"]) / \"incompressible/simpleFoam/airFoil2D\"\nwork = Path(tempfile.mkdtemp(prefix=\"podi-airfoil-\"))\nbase = work / \"base\"\nshutil.copytree(tutorial, base)\nshutil.copytree(base / \"constant/polyMesh.orig\", base / \"constant/polyMesh\")\nshutil.copytree(base / \"0.orig\", base / \"0\")\n\n\ndef run(case, *args):\n    log = case / (\"log.\" + args[0])\n    with log.open(\"w\") as stream:\n        subprocess.run(args, cwd=case, stdout=stream, stderr=subprocess.STDOUT, check=True)\n    return log.read_text()\n\n\nrun(base, \"renumberMesh\", \"-overwrite\")\nassert \"Mesh OK.\" in run(base, \"checkMesh\")\nrun(base, \"foamDictionary\", \"system/controlDict\", \"-entry\", \"endTime\", \"-set\", \"1500\")\nrun(base, \"foamDictionary\", \"system/controlDict\", \"-entry\", \"writeInterval\", \"-set\", \"1500\")\n\nWe identify the mesh leading and trailing edges from the wall vertices. Their connecting line sets the zero of incidence for every case.\n\nmesh = base / \"constant/polyMesh\"\npoints = np.array([row.split() for row in re.findall(r\"^\\(([^()\\n]+)\\)$\",\n                  (mesh/\"points\").read_text(), re.M)], dtype=float)\nfaces = np.array([row.split() for row in re.findall(r\"^4\\(([^)]+)\\)$\",\n                 (mesh/\"faces\").read_text(), re.M)], dtype=int)\ndef patch_faces(name):\n    block = re.search(rf\"\\b{name}\\s*\\{{([^}}]+)\", (mesh/\"boundary\").read_text())[1]\n    start = int(re.search(r\"startFace\\s+(\\d+)\", block)[1])\n    count = int(re.search(r\"nFaces\\s+(\\d+)\", block)[1])\n    return np.arange(start, start+count)\n\n\nsegments = np.array([np.unique(points[f, :2], axis=0) for f in faces[patch_faces(\"walls\")]])\nends = segments.reshape(-1, 2)\nle, te = ends[ends[:, 0].argmin()], ends[ends[:, 0].argmax()]\nchord = np.linalg.norm(te-le)\nchord_angle = np.degrees(np.arctan2(*(te-le)[::-1]))\nprint(\"Mesh chord (m), inclination (deg):\", chord, chord_angle)",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html#run-one-steady-calculation-per-angle",
+    "href": "notebooks/reduced_order_modeling_code.html#run-one-steady-calculation-per-angle",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "Run one steady calculation per angle",
+    "text": "Run one steady calculation per angle\nWe vary the direction of the freestream velocity at fixed speed (26 m/s) and kinematic viscosity. We set both freestream patches explicitly because renumbering expands the original references to $internalField. The no-slip wall, turbulence settings and freestream pressure reference stay the same. Mach number is absent from this incompressible model. Each column will be the converged field for one angle. Intermediate SIMPLE iterations have no role as time snapshots.\n\ndef solve(angle):\n    # Each invocation starts from the prepared mesh, including notebook reruns.\n    case = Path(tempfile.mkdtemp(prefix=f\"angle_{angle:g}_\", dir=work))\n    shutil.copytree(base, case, dirs_exist_ok=True)\n    radians = np.deg2rad(angle + chord_angle)\n    ux, uy = speed * np.cos(radians), speed * np.sin(radians)\n    velocity = f\"uniform ({ux:.12g} {uy:.12g} 0)\"\n    entries = [\"internalField\"]\n    for patch in (\"inlet\", \"outlet\"):\n        entries.extend([f\"boundaryField/{patch}/freestreamValue\", f\"boundaryField/{patch}/value\"])\n    for entry in entries:\n        run(case, \"foamDictionary\", \"0/U\", \"-entry\", entry, \"-set\", velocity)\n    start = time.perf_counter()\n    log = run(case, \"simpleFoam\", \"-noFunctionObjects\")\n    elapsed = time.perf_counter() - start\n    match = re.search(r\"SIMPLE solution converged in (\\d+) iterations\", log)\n    if not match:\n        raise RuntimeError(f\"No residual convergence at {angle:g} degrees. See {case}.\")\n    iteration = match.group(1)\n    print(f\"{angle:g} degrees: {iteration} iterations, {elapsed:.2f} s\")\n    return case / iteration\n\n\nspeed = 26.0\nangles = np.array([0., 2., 4., 6., 8.])\nfields = [solve(angle) for angle in angles]\ntest_angle = 5.",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html#stack-the-dimensionless-fields-and-compute-a-weighted-pod",
+    "href": "notebooks/reduced_order_modeling_code.html#stack-the-dimensionless-fields-and-compute-a-weighted-pod",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "Stack the dimensionless fields and compute a weighted POD",
+    "text": "Stack the dimensionless fields and compute a weighted POD\nThe three blocks follow the same cell order. Each receives the same cell-volume fractions. Dividing by total volume makes the squared norm a volume average and leaves the relative weighting of cells unchanged.\n\ndef internal_field(path, components):\n    kind = {1: \"scalar\", 3: \"vector\"}[components]\n    pattern = rf\"internalField\\s+nonuniform\\s+List&lt;{kind}&gt;\\s+(\\d+)\\s*\\((.*?)\\n\\)\\s*;\"\n    match = re.search(pattern, path.read_text(), re.S)\n    if not match:\n        raise ValueError(f\"Expected an ASCII {kind} list in {path}\")\n    values = np.fromstring(match[2].replace(\"(\", \" \").replace(\")\", \" \"), sep=\" \")\n    values = values.reshape(int(match[1]), components)\n    assert np.isfinite(values).all()\n    return values\n\n\ndef snapshot(folder):\n    velocity = internal_field(folder / \"U\", 3)\n    assert np.allclose(velocity[:, 2], 0)\n    pressure = internal_field(folder / \"p\", 1)[:, 0]\n    return np.concatenate([velocity[:, 0]/speed, velocity[:, 1]/speed, pressure/speed**2])\n\n\nfirst = fields[0]\nrun(first.parent, \"postProcess\", \"-func\", \"writeCellVolumes\", \"-time\", first.name)\nvolumes = internal_field(first / \"V\", 1)[:, 0]\nassert np.all(volumes &gt; 0)\nweights = np.tile(volumes / volumes.sum(), 3)\nsqrt_w = np.sqrt(weights)\nX = np.column_stack([snapshot(field) for field in fields])\n\n\ndef pod(matrix, rank=2):\n    mean = matrix.mean(axis=1)\n    Q, sigma, Vt = np.linalg.svd(sqrt_w[:, None] * (matrix - mean[:, None]),\n                                  full_matrices=False)\n    modes = Q[:, :rank] / sqrt_w[:, None]\n    coeff = sigma[:rank, None] * Vt[:rank]\n    # Choose reproducible signs for the displayed coefficients and mode fields.\n    for i, row in enumerate(coeff):\n        if row[np.argmax(abs(row))] &lt; 0:\n            modes[:, i] *= -1\n            coeff[i] *= -1\n    assert np.allclose(modes.T @ (weights[:, None]*modes), np.eye(rank))\n    return mean, modes, coeff, sigma\n\n\nmean, modes, coeff, sigma = pod(X)\nprint(\"Singular values:\", sigma)\nprint(\"Retained variance fraction:\", sum(sigma[:2]**2)/sum(sigma**2))\nprint(\"Training coefficients:\", coeff)",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html#choose-a-coefficient-model-using-the-training-angles",
+    "href": "notebooks/reduced_order_modeling_code.html#choose-a-coefficient-model-using-the-training-angles",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "Choose a coefficient model using the training angles",
+    "text": "Choose a coefficient model using the training angles\nWe compare piecewise linear interpolation with a quadratic least-squares fit. We omit each interior training angle in turn, refit the mean, POD and coefficient model, and compare the reconstruction with the omitted field. Holding out an endpoint would test extrapolation.\n\ndef amplitudes(method, training_angles, coordinates, query):\n    if method == \"linear\":\n        return np.array([np.interp(query, training_angles, row) for row in coordinates])\n    return np.array([np.polynomial.Polynomial.fit(training_angles, row, 2)(query)\n                     for row in coordinates])\n\n\nmethods = [\"linear\", \"quadratic\"]\nscores = {}\nfor method in methods:\n    fold_errors = []\n    for j in range(1, len(angles)-1):\n        keep = np.arange(len(angles)) != j\n        center, basis, coords, _ = pod(X[:, keep])\n        estimate = center + basis @ amplitudes(method, angles[keep], coords, angles[j])\n        fold_errors.append(np.linalg.norm(sqrt_w * (estimate-X[:, j])))\n    scores[method] = np.mean(fold_errors)\nprint(\"Mean omitted-angle errors:\", scores)\nselected = min(scores, key=scores.get)",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html#predict-and-evaluate-the-independent-case",
+    "href": "notebooks/reduced_order_modeling_code.html#predict-and-evaluate-the-independent-case",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "Predict and evaluate the independent case",
+    "text": "Predict and evaluate the independent case\nWe compare the three reconstructed blocks directly with the dimensionless reference snapshot. The difference uses the same normalization as each field.\n\nz_hat = amplitudes(selected, angles, coeff, test_angle)\nprediction = (mean + modes @ z_hat).reshape(3, -1)\nreference = snapshot(solve(test_angle)).reshape(3, -1)\ndifference = prediction - reference\nrelative = np.sqrt((difference**2 @ volumes) / (reference**2 @ volumes))\nprint(\"Relative component errors:\", relative)",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
+    ]
+  },
+  {
+    "objectID": "notebooks/reduced_order_modeling_code.html#draw-fields-on-the-finite-volume-mesh",
+    "href": "notebooks/reduced_order_modeling_code.html#draw-fields-on-the-finite-volume-mesh",
+    "title": "POD with interpolation for steady airfoil flow",
+    "section": "Draw fields on the finite-volume mesh",
+    "text": "Draw fields on the finite-volume mesh\nOne face on the front plane supplies the actual polygon of each cell. We color these faces directly, keeping the solid airfoil empty. Wall-face endpoints give the airfoil outline and the chord of the discretized profile.\n\nfrom io import BytesIO\n\nimport matplotlib as mpl\nimport matplotlib.pyplot as plt\nfrom matplotlib.collections import LineCollection, PolyCollection\nfrom matplotlib.patches import Arc\n\nfrom figure_style import WIDTH_MM, figure_style\nfrom figure_utils import save_theme_variants\n\nowner_text = re.search(r\"\\n\\s*\\d+\\s*\\(([^()]*)\\)\", (mesh/\"owner\").read_text())[1]\nowners = np.fromstring(owner_text, sep=\" \", dtype=int)\nassert len(faces) == len(owners)\n\n\nsegments = (segments-le)/chord\nids = patch_faces(\"frontAndBack\")\nids = ids[np.all(points[faces[ids], 2] == points[:, 2].min(), axis=1)]\nids = ids[np.argsort(owners[ids])]\nassert np.array_equal(owners[ids], np.arange(len(volumes)))\npolygons = (points[faces[ids], :2]-le)/chord\ncenters = polygons.mean(axis=1)\nwindow = (abs(centers[:, 0]-.5)&lt;.95) & (abs(centers[:, 1])&lt;.7)\nlabels = [r\"$u_x/U_\\infty$\", r\"$u_y/U_\\infty$\", r\"$p/U_\\infty^2$\"]\nmedia = Path(os.getenv(\"PODI_MEDIA\", \"media\"))\nwidth = WIDTH_MM[\"double\"]/25.4\n\n\ndef style():\n    mpl.rcParams.update(figure_style())\n    mpl.rcParams[\"axes.prop_cycle\"] = mpl.rcParamsDefault[\"axes.prop_cycle\"]\n\n\ndef sketch():\n    style()\n    fig, ax = plt.subplots(figsize=(width, 2.15), layout=\"constrained\")\n    ax.add_collection(LineCollection(segments, colors=mpl.rcParams[\"text.color\"], linewidths=1.5))\n    tip = (te-le)/chord\n    ax.plot([-.68, tip[0]], [-.68*tip[1]/tip[0], tip[1]], \"--\", color=\"C7\", lw=1)\n    # The angle is exaggerated for readability.\n    origin = np.array([-.65, -.65*tip[1]/tip[0]])\n    direction = np.deg2rad(22)\n    ax.annotate(\"\", origin+.52*np.array([np.cos(direction), np.sin(direction)]), origin,\n                arrowprops=dict(arrowstyle=\"-&gt;\", color=\"C0\", lw=2))\n    ax.add_patch(Arc(origin, .42, .42, theta1=chord_angle, theta2=22, color=\"C1\"))\n    ax.text(-.4,.035,r\"$\\alpha$\", fontsize=13)\n    ax.text(-.62,.21,r\"$U_\\infty=26\\,\\mathrm{m/s}$\")\n    ax.annotate(\"\", (tip[0],-.15), (0,-.15), arrowprops=dict(arrowstyle=\"&lt;-&gt;\"))\n    for x in [0,tip[0]]:\n        ax.plot([x,x],[-.17,-.03],\":\", color=\"C7\")\n    ax.text(.5,-.19,r\"Chord length $c$\",ha=\"center\",va=\"top\")\n    ax.set(xlim=(-.72,1.08),ylim=(-.25,.32),aspect=\"equal\")\n    ax.axis(\"off\")\n    return fig\n\n\ndef curves():\n    style()\n    fig, (spectrum, *trends) = plt.subplots(1,3,figsize=(width,2.4), layout=\"constrained\")\n    spectrum.semilogy(range(1,5), sigma[:4], \"o-\", color=\"C0\")\n    spectrum.set(xlabel=\"Mode index\", ylabel=r\"Singular value $\\sigma_i$\", xticks=range(1,5))\n    grid = np.linspace(angles[0],angles[-1],161)\n    for i, (trend, marker) in enumerate(zip(trends, [\"o\",\"s\"])):\n        trend.plot(grid, amplitudes(selected,angles,coeff,grid)[i], color=f\"C{i}\",\n                   linestyle=[\"-\",\"--\"][i], label=f\"Mode {i+1}\")\n        trend.plot(angles, coeff[i], marker, color=f\"C{i}\")\n        trend.set(xlabel=r\"$\\alpha$ (deg)\", title=rf\"Coefficient $z_{i+1}$\", xticks=angles)\n        trend.ticklabel_format(axis=\"y\",style=\"sci\",scilimits=(-2,2))\n    return fig\n\n\ndef field_grid(rows, row_labels, titles, shared_columns=0):\n    style()\n    fig, axes = plt.subplots(len(rows), len(titles), figsize=(width, 1.65*len(rows)+.28),\n                             layout=\"constrained\", squeeze=False)\n    for i,(values, axes_row) in enumerate(zip(rows,axes)):\n        for j,(field,ax) in enumerate(zip(values,axes_row)):\n            scale = (max(np.max(abs(v[window])) for v in values[:shared_columns])\n                     if j &lt; shared_columns else np.max(abs(field[window])))\n            artist = PolyCollection(polygons[window], array=field[window], cmap=\"RdBu_r\",\n                                    edgecolors=\"face\", linewidths=.15, clim=(-scale,scale))\n            ax.add_collection(artist)\n            ax.set(xlim=(-.15,1.15),ylim=(-.32,.32),aspect=\"equal\",xticks=[0,.5,1],\n                   yticks=[-.25,0,.25])\n            if i==0:\n                ax.set_title(titles[j])\n            if j==0:\n                ax.set_ylabel(row_labels[i]+\"\\n\"+r\"$y/c$\")\n            if i==len(rows)-1:\n                ax.set_xlabel(r\"$x/c$\")\n            cb = fig.colorbar(artist, ax=ax, location=\"bottom\", shrink=.9, pad=.04,\n                              format=\"%.2g\", ticks=[-scale,0,scale])\n            cb.ax.tick_params(labelsize=8)\n    return fig\n\n\n# Each mode column is reshaped into three blocks, in the same order used to\n# assemble X. Comparisons use dimensionless fields and full-domain error metrics.\nmodal_fields = modes.T.reshape(2, 3, -1)\nwith mpl.rc_context(figure_style()):\n    smoke = plt.figure()\n    smoke.text(.1,.5,r\"$p/U_\\infty^2$\")\n    smoke.savefig(BytesIO(),format=\"png\")\n    plt.close(smoke)\n\nfor stem, draw in [\n    (\"setup\", sketch), (\"coefficients\", curves),\n    (\"modes\", lambda: field_grid(modal_fields.transpose(1,0,2), labels, [\"Mode 1\",\"Mode 2\"])),\n    (\"incidence\", lambda: field_grid(X[:, ::2].T.reshape(3, 3, -1).transpose(1, 0, 2),\n                                    labels, [rf\"$\\alpha={a:g}^\\circ$\" for a in angles[::2]],\n                                    shared_columns=3)),\n    (\"comparison\", lambda: field_grid(np.stack([reference,prediction,difference],axis=1),\n                                      labels, [\"CFD\",\"PODI\",\"PODI minus CFD\"], shared_columns=2)),\n]:\n    save_theme_variants(draw, media/f\"podi-{stem}.png\", dpi=300)",
+    "crumbs": [
+      "Course overview",
+      "Lectures and exercises",
+      "Reduced-order modeling",
+      "Complementary code"
     ]
   }
 ]
