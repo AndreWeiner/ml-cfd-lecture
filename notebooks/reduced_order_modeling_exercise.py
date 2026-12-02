@@ -15,7 +15,21 @@
 #
 # ## Files and preparation
 #
-# Start from a working copy of the [code companion](reduced_order_modeling_code.py). It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its original five-degree example first. Use the same course environment and source OpenFOAM's `etc/bashrc` before starting the notebook.
+# Start from a working copy of the [code companion](reduced_order_modeling_code.py). It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its original five-degree example first.
+#
+# Follow [Setting up your system](system_setup.py), Step 4 and Step 8, Route A,
+# to prepare the course Python environment and pull the OpenFOAM image into
+# the repository root. From that root, run:
+#
+# ```bash
+# source ml-cfd/bin/activate
+# source setup-env
+# cd notebooks
+# export PODI_RENDERER=mathtext  # Use Matplotlib’s built-in math renderer.
+# python reduced_order_modeling_code.py
+# ```
+#
+# For interactive work, start `python -m jupyter lab` from the same activated shell and select the course Python interpreter. Keep the companion’s `run(case, ...)` helper when adding viscosity settings so that `foamDictionary`, `simpleFoam`, and postprocessing all use the same container.
 #
 # [Download exercise source](reduced_order_modeling_exercise.py){.btn .btn-outline-primary .btn-sm data-noresolveinput="true" download="reduced_order_modeling_exercise.py"}
 #

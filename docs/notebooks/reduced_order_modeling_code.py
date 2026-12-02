@@ -9,11 +9,24 @@
 #
 # We predict both in-plane velocity components and the kinematic pressure at an intermediate angle
 # of attack. The [lecture](reduced_order_modeling.qmd#pod-with-interpolation)
-# develops the equations. To reproduce the example, we source OpenFOAM.com
-# v2606's `etc/bashrc` in the shell that starts Python or Jupyter. The cells
-# require NumPy, Matplotlib, and LaTeX. For standalone use, save all three
-# Python files below in one directory and run `python reduced_order_modeling_code.py`
-# there. This writes five figures, each in light and dark versions, to `media/`.
+# develops the equations.
+#
+# Follow [Setting up your system](system_setup.py), Step 4 and Step 8, Route A,
+# to prepare the course Python environment and pull the OpenFOAM image into
+# the repository root. From that root, run:
+#
+# ```bash
+# source ml-cfd/bin/activate
+# source setup-env
+# cd notebooks
+# export PODI_RENDERER=mathtext  # Use Matplotlib’s built-in math renderer.
+# python reduced_order_modeling_code.py
+# ```
+#
+# Python assembles the snapshots and runs the POD on the host. Apptainer
+# runs the OpenFOAM commands. The plotting cells use Matplotlib
+# and write the five light/dark figure pairs to `media/`. For the lecture’s
+# LaTeX typography on a TeX-equipped host, set `PODI_RENDERER=latex`.
 #
 # [Download Python source](reduced_order_modeling_code.py){.btn .btn-outline-primary .btn-sm data-noresolveinput="true" download="reduced_order_modeling_code.py"}
 # [Download figure style](figure_style.py){.btn .btn-outline-primary .btn-sm data-noresolveinput="true" download="figure_style.py"}
@@ -21,7 +34,9 @@
 #
 # ## Prepare a common mesh
 #
-# The tutorial ships a two-dimensional airfoil mesh. We copy it into a fresh
+# The repository includes the [case inputs](../downloads/airFoil2D-v2606.zip) from the
+# OpenFOAM.com v2606 tutorial `incompressible/simpleFoam/airFoil2D`.
+# We unpack the mesh and dictionaries into a fresh
 # temporary directory, renumber it once to order the faces, then use that
 # identical mesh and cell numbering for every snapshot.
 
@@ -32,15 +47,20 @@ import shutil
 import subprocess
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
 
-assert os.environ.get("WM_PROJECT_VERSION", "").lstrip("v") == "2606"
-tutorial = Path(os.environ["FOAM_TUTORIALS"]) / "incompressible/simpleFoam/airFoil2D"
-work = Path(tempfile.mkdtemp(prefix="podi-airfoil-"))
+image = os.environ.get("ML_CFD_IMAGE")
+if not image or not Path(image).is_file():
+    raise RuntimeError("Pull the course image using Step 8, Route A, then source setup-env.")
+work = Path(tempfile.mkdtemp(prefix="podi-airfoil-")).resolve()
 base = work / "base"
-shutil.copytree(tutorial, base)
+container = ["apptainer", "run", "--cleanenv", "--bind", f"{work}:{work}", image]
+archive = Path(os.environ["ML_CFD_BASE"]) / "downloads" / "airFoil2D-v2606.zip"
+with zipfile.ZipFile(archive) as tutorial:
+    tutorial.extractall(base)
 shutil.copytree(base / "constant/polyMesh.orig", base / "constant/polyMesh")
 shutil.copytree(base / "0.orig", base / "0")
 
@@ -48,7 +68,7 @@ shutil.copytree(base / "0.orig", base / "0")
 def run(case, *args):
     log = case / ("log." + args[0])
     with log.open("w") as stream:
-        subprocess.run(args, cwd=case, stdout=stream, stderr=subprocess.STDOUT, check=True)
+        subprocess.run([*container, *args], cwd=case, stdout=stream, stderr=subprocess.STDOUT, check=True)
     return log.read_text()
 
 
@@ -256,8 +276,14 @@ media = Path(os.getenv("PODI_MEDIA", "media"))
 width = WIDTH_MM["double"]/25.4
 
 
+renderer = os.environ.get("PODI_RENDERER", "latex")
+if renderer not in ("mathtext", "latex"):
+    raise ValueError("PODI_RENDERER must be mathtext or latex.")
+plot_style = figure_style(use_tex=renderer == "latex")
+
+
 def style():
-    mpl.rcParams.update(figure_style())
+    mpl.rcParams.update(plot_style)
     mpl.rcParams["axes.prop_cycle"] = mpl.rcParamsDefault["axes.prop_cycle"]
 
 
@@ -327,7 +353,7 @@ def field_grid(rows, row_labels, titles, shared_columns=0):
 # Each mode column is reshaped into three blocks, in the same order used to
 # assemble X. Comparisons use dimensionless fields and full-domain error metrics.
 modal_fields = modes.T.reshape(2, 3, -1)
-with mpl.rc_context(figure_style()):
+with mpl.rc_context(plot_style):
     smoke = plt.figure()
     smoke.text(.1,.5,r"$p/U_\infty^2$")
     smoke.savefig(BytesIO(),format="png")

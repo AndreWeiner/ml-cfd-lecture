@@ -632,7 +632,14 @@ window.Quarto = {
 </section>
 <section id="files-and-preparation" class="level2">
 <h2 class="anchored" data-anchor-id="files-and-preparation">Files and preparation</h2>
-<p>Start from a working copy of the <a href="../notebooks/reduced_order_modeling_code.html">code companion</a>. It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its original five-degree example first. Use the same course environment and source OpenFOAM’s <code>etc/bashrc</code> before starting the notebook.</p>
+<p>Start from a working copy of the <a href="../notebooks/reduced_order_modeling_code.html">code companion</a>. It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its original five-degree example first.</p>
+<p>Follow <a href="../notebooks/system_setup.html">Setting up your system</a>, Step 4 and Step 8, Route A, to prepare the course Python environment and pull the OpenFOAM image into the repository root. From that root, run:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> ml-cfd/bin/activate</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> setup-env</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> notebooks</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">PODI_RENDERER</span><span class="op">=</span>mathtext  <span class="co"># Use Matplotlib’s built-in math renderer.</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> reduced_order_modeling_code.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For interactive work, start <code>python -m jupyter lab</code> from the same activated shell and select the course Python interpreter. Keep the companion’s <code>run(case, ...)</code> helper when adding viscosity settings so that <code>foamDictionary</code>, <code>simpleFoam</code>, and postprocessing all use the same container.</p>
 <p><a href="../notebooks/reduced_order_modeling_exercise.py" class="btn btn-outline-primary btn-sm" download="reduced_order_modeling_exercise.py">Download exercise source</a></p>
 </section>
 <section id="part-1-theory" class="level2">
@@ -644,15 +651,15 @@ window.Quarto = {
 <li>Use <span class="math inline">\(s=Re_c/Re_0\)</span> as the second coordinate. Sketch the training grid and the two test points from the starter cell below. Which test point isolates interpolation in Reynolds number? Which requires interpolation in both coordinates?</li>
 <li>Predict where a change in viscosity might be easiest to see. Why could a difference close to the airfoil be difficult to detect in a volume-weighted error over the whole domain?</li>
 </ol>
-<div id="16595499" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> product</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>angles_deg <span class="op">=</span> np.array([<span class="fl">0.</span>, <span class="fl">2.</span>, <span class="fl">4.</span>, <span class="fl">6.</span>, <span class="fl">8.</span>])</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>re_factors <span class="op">=</span> np.array([<span class="fl">0.5</span>, <span class="fl">1.0</span>, <span class="fl">1.5</span>])</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>training_points <span class="op">=</span> <span class="bu">list</span>(product(angles_deg, re_factors))</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>test_points <span class="op">=</span> [(<span class="fl">4.</span>, <span class="fl">0.75</span>), (<span class="fl">5.</span>, <span class="fl">1.25</span>)]</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="15927225" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> product</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>angles_deg <span class="op">=</span> np.array([<span class="fl">0.</span>, <span class="fl">2.</span>, <span class="fl">4.</span>, <span class="fl">6.</span>, <span class="fl">8.</span>])</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>re_factors <span class="op">=</span> np.array([<span class="fl">0.5</span>, <span class="fl">1.0</span>, <span class="fl">1.5</span>])</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>training_points <span class="op">=</span> <span class="bu">list</span>(product(angles_deg, re_factors))</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>test_points <span class="op">=</span> [(<span class="fl">4.</span>, <span class="fl">0.75</span>), (<span class="fl">5.</span>, <span class="fl">1.25</span>)]</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="task-2-decide-what-one-snapshot-represents" class="level3">

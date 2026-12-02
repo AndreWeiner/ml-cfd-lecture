@@ -23,6 +23,7 @@ project:
   - notebooks/reduced_order_modeling_code.py
   - notebooks/reduced_order_modeling_exercise.py
   resources:
+  - downloads/airFoil2D-v2606.zip
   - notebooks/reduced_order_modeling_exercise.py
   - notebooks/reduced_order_modeling_code.py
   - notebooks/media/podi-*.png
