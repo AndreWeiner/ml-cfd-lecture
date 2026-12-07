@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>POD with interpolation for steady airfoil flow – Machine Learning in Fluid Mechanics</title>
+<title>Reduced-order modeling of airfoil flows – Machine Learning in Fluid Mechanics</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -111,6 +111,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="../quarto.css">
 </head>
@@ -556,12 +585,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#prepare-a-common-mesh" id="toc-prepare-a-common-mesh" class="nav-link active" data-scroll-target="#prepare-a-common-mesh">Prepare a common mesh</a></li>
+  <li><a href="#part-i-pod-with-interpolation" id="toc-part-i-pod-with-interpolation" class="nav-link active" data-scroll-target="#part-i-pod-with-interpolation">Part I — POD with interpolation</a>
+  <ul class="collapse">
+  <li><a href="#prepare-a-common-mesh" id="toc-prepare-a-common-mesh" class="nav-link" data-scroll-target="#prepare-a-common-mesh">Prepare a common mesh</a></li>
   <li><a href="#run-one-steady-calculation-per-angle" id="toc-run-one-steady-calculation-per-angle" class="nav-link" data-scroll-target="#run-one-steady-calculation-per-angle">Run one steady calculation per angle</a></li>
   <li><a href="#stack-the-dimensionless-fields-and-compute-a-weighted-pod" id="toc-stack-the-dimensionless-fields-and-compute-a-weighted-pod" class="nav-link" data-scroll-target="#stack-the-dimensionless-fields-and-compute-a-weighted-pod">Stack the dimensionless fields and compute a weighted POD</a></li>
   <li><a href="#choose-a-coefficient-model-using-the-training-angles" id="toc-choose-a-coefficient-model-using-the-training-angles" class="nav-link" data-scroll-target="#choose-a-coefficient-model-using-the-training-angles">Choose a coefficient model using the training angles</a></li>
   <li><a href="#predict-and-evaluate-the-independent-case" id="toc-predict-and-evaluate-the-independent-case" class="nav-link" data-scroll-target="#predict-and-evaluate-the-independent-case">Predict and evaluate the independent case</a></li>
   <li><a href="#draw-fields-on-the-finite-volume-mesh" id="toc-draw-fields-on-the-finite-volume-mesh" class="nav-link" data-scroll-target="#draw-fields-on-the-finite-volume-mesh">Draw fields on the finite-volume mesh</a></li>
+  </ul></li>
+  <li><a href="#airfoil-dmd" id="toc-airfoil-dmd" class="nav-link" data-scroll-target="#airfoil-dmd">Part II — Dynamic mode decomposition</a>
+  <ul class="collapse">
+  <li><a href="#data-and-environment" id="toc-data-and-environment" class="nav-link" data-scroll-target="#data-and-environment">Data and environment</a></li>
+  <li><a href="#from-mesh-zones-to-one-velocity-state" id="toc-from-mesh-zones-to-one-velocity-state" class="nav-link" data-scroll-target="#from-mesh-zones-to-one-velocity-state">From mesh zones to one velocity state</a></li>
+  <li><a href="#recorded-velocity-fields" id="toc-recorded-velocity-fields" class="nav-link" data-scroll-target="#recorded-velocity-fields">Recorded velocity fields</a></li>
+  <li><a href="#chronological-split-and-analytical-dmd-fit" id="toc-chronological-split-and-analytical-dmd-fit" class="nav-link" data-scroll-target="#chronological-split-and-analytical-dmd-fit">Chronological split and analytical DMD fit</a></li>
+  <li><a href="#discrete-eigenvalues-strouhal-numbers-and-amplitudes" id="toc-discrete-eigenvalues-strouhal-numbers-and-amplitudes" class="nav-link" data-scroll-target="#discrete-eigenvalues-strouhal-numbers-and-amplitudes">Discrete eigenvalues, Strouhal numbers and amplitudes</a></li>
+  <li><a href="#spatial-modes-on-the-airfoil-mesh" id="toc-spatial-modes-on-the-airfoil-mesh" class="nav-link" data-scroll-target="#spatial-modes-on-the-airfoil-mesh">Spatial modes on the airfoil mesh</a></li>
+  <li><a href="#forecast-against-the-withheld-cfd-fields" id="toc-forecast-against-the-withheld-cfd-fields" class="nav-link" data-scroll-target="#forecast-against-the-withheld-cfd-fields">Forecast against the withheld CFD fields</a></li>
+  <li><a href="#forecast-rollout-on-the-validation-data" id="toc-forecast-rollout-on-the-validation-data" class="nav-link" data-scroll-target="#forecast-rollout-on-the-validation-data">Forecast rollout on the validation data</a></li>
+  </ul></li>
   </ul>
 </nav>
     </div>
@@ -571,7 +614,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../notebooks/lecture_00.html">Lectures and exercises</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling.html">Reduced-order modeling</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling_code.html">Complementary code</a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">POD with interpolation for steady airfoil flow</h1>
+<h1 class="title">Reduced-order modeling of airfoil flows</h1>
 <p class="subtitle lead">Reduced-order modeling — code companion</p>
 </div>
 
@@ -589,6 +632,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
+<p>Part I predicts a steady field at a new angle of attack. <a href="#airfoil-dmd">Part II</a> forecasts an unsteady velocity field at a fixed angle. The examples use different meshes and datasets. The Python cells in either part can be run independently from the <code>notebooks</code> directory in the course environment. To run the whole script, first download the Part II data as described below.</p>
+<section id="part-i-pod-with-interpolation" class="level2">
+<h2 class="anchored" data-anchor-id="part-i-pod-with-interpolation">Part I — POD with interpolation</h2>
 <p>We predict both in-plane velocity components and the kinematic pressure at an intermediate angle of attack. The <a href="../notebooks/reduced_order_modeling.html#pod-with-interpolation">lecture</a> develops the equations.</p>
 <p>Follow <a href="../notebooks/system_setup.html">Setting up your system</a>, Step 4 and Step 8, Route A, to prepare the course Python environment and pull the OpenFOAM image into the repository root. From that root, run:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> ml-cfd/bin/activate</span>
@@ -598,10 +644,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> reduced_order_modeling_code.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Python assembles the snapshots and runs the POD on the host. Apptainer runs the OpenFOAM commands. The plotting cells use Matplotlib and write the five light/dark figure pairs to <code>media/</code>. For the lecture’s LaTeX typography on a TeX-equipped host, set <code>PODI_RENDERER=latex</code>.</p>
 <p><a href="../notebooks/reduced_order_modeling_code.py" class="btn btn-outline-primary btn-sm" download="reduced_order_modeling_code.py">Download Python source</a> <a href="../notebooks/figure_style.py" class="btn btn-outline-primary btn-sm" download="figure_style.py">Download figure style</a> <a href="../notebooks/figure_utils.py" class="btn btn-outline-primary btn-sm" download="figure_utils.py">Download figure utilities</a></p>
-<section id="prepare-a-common-mesh" class="level2">
-<h2 class="anchored" data-anchor-id="prepare-a-common-mesh">Prepare a common mesh</h2>
+<section id="prepare-a-common-mesh" class="level3">
+<h3 class="anchored" data-anchor-id="prepare-a-common-mesh">Prepare a common mesh</h3>
 <p>The repository includes the <a href="../downloads/airFoil2D-v2606.zip">case inputs</a> from the OpenFOAM.com v2606 tutorial <code>incompressible/simpleFoam/airFoil2D</code>. We unpack the mesh and dictionaries into a fresh temporary directory, renumber it once to order the faces, then use that identical mesh and cell numbering for every snapshot.</p>
-<div id="2cee4576" class="cell" data-execution_count="1">
+<div id="196c4202" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
@@ -639,7 +685,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>run(base, <span class="st">"foamDictionary"</span>, <span class="st">"system/controlDict"</span>, <span class="st">"-entry"</span>, <span class="st">"writeInterval"</span>, <span class="st">"-set"</span>, <span class="st">"1500"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We identify the mesh leading and trailing edges from the wall vertices. Their connecting line sets the zero of incidence for every case.</p>
-<div id="6d4d7bf3" class="cell" data-execution_count="2">
+<div id="d6a408df" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>mesh <span class="op">=</span> base <span class="op">/</span> <span class="st">"constant/polyMesh"</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>points <span class="op">=</span> np.array([row.split() <span class="cf">for</span> row <span class="kw">in</span> re.findall(<span class="vs">r"</span><span class="dv">^</span><span class="ch">\(</span><span class="kw">(</span><span class="pp">[^()</span><span class="ch">\n</span><span class="pp">]</span><span class="op">+</span><span class="kw">)</span><span class="ch">\)</span><span class="dv">$</span><span class="vs">"</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>                  (mesh<span class="op">/</span><span class="st">"points"</span>).read_text(), re.M)], dtype<span class="op">=</span><span class="bu">float</span>)</span>
@@ -660,10 +706,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Mesh chord (m), inclination (deg):"</span>, chord, chord_angle)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="run-one-steady-calculation-per-angle" class="level2">
-<h2 class="anchored" data-anchor-id="run-one-steady-calculation-per-angle">Run one steady calculation per angle</h2>
+<section id="run-one-steady-calculation-per-angle" class="level3">
+<h3 class="anchored" data-anchor-id="run-one-steady-calculation-per-angle">Run one steady calculation per angle</h3>
 <p>We vary the direction of the freestream velocity at fixed speed (26 m/s) and kinematic viscosity. We set both freestream patches explicitly because renumbering expands the original references to <code>$internalField</code>. The no-slip wall, turbulence settings and freestream pressure reference stay the same. Mach number is absent from this incompressible model. Each column will be the <strong>converged</strong> field for one angle. Intermediate SIMPLE iterations have no role as time snapshots.</p>
-<div id="39b91aed" class="cell" data-execution_count="3">
+<div id="93d807e7" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve(angle):</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Each invocation starts from the prepared mesh, including notebook reruns.</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    case <span class="op">=</span> Path(tempfile.mkdtemp(prefix<span class="op">=</span><span class="ss">f"angle_</span><span class="sc">{</span>angle<span class="sc">:g}</span><span class="ss">_"</span>, <span class="bu">dir</span><span class="op">=</span>work))</span>
@@ -693,10 +739,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>test_angle <span class="op">=</span> <span class="fl">5.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="stack-the-dimensionless-fields-and-compute-a-weighted-pod" class="level2">
-<h2 class="anchored" data-anchor-id="stack-the-dimensionless-fields-and-compute-a-weighted-pod">Stack the dimensionless fields and compute a weighted POD</h2>
+<section id="stack-the-dimensionless-fields-and-compute-a-weighted-pod" class="level3">
+<h3 class="anchored" data-anchor-id="stack-the-dimensionless-fields-and-compute-a-weighted-pod">Stack the dimensionless fields and compute a weighted POD</h3>
 <p>The three blocks follow the same cell order. Each receives the same cell-volume fractions. Dividing by total volume makes the squared norm a volume average and leaves the relative weighting of cells unchanged.</p>
-<div id="aedeedf2" class="cell" data-execution_count="4">
+<div id="7310028a" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> internal_field(path, components):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    kind <span class="op">=</span> {<span class="dv">1</span>: <span class="st">"scalar"</span>, <span class="dv">3</span>: <span class="st">"vector"</span>}[components]</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    pattern <span class="op">=</span> <span class="vs">rf"internalField</span><span class="dv">\s</span><span class="op">+</span><span class="vs">nonuniform</span><span class="dv">\s</span><span class="op">+</span><span class="vs">List&lt;</span><span class="sc">{</span>kind<span class="sc">}</span><span class="vs">&gt;</span><span class="dv">\s</span><span class="op">+</span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span><span class="dv">\s</span><span class="op">*</span><span class="ch">\(</span><span class="kw">(</span><span class="dv">.</span><span class="op">*?</span><span class="kw">)</span><span class="ch">\n\)</span><span class="dv">\s</span><span class="op">*</span><span class="vs">;"</span></span>
@@ -746,10 +792,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Training coefficients:"</span>, coeff)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="choose-a-coefficient-model-using-the-training-angles" class="level2">
-<h2 class="anchored" data-anchor-id="choose-a-coefficient-model-using-the-training-angles">Choose a coefficient model using the training angles</h2>
+<section id="choose-a-coefficient-model-using-the-training-angles" class="level3">
+<h3 class="anchored" data-anchor-id="choose-a-coefficient-model-using-the-training-angles">Choose a coefficient model using the training angles</h3>
 <p>We compare piecewise linear interpolation with a quadratic least-squares fit. We omit each interior training angle in turn, refit the mean, POD and coefficient model, and compare the reconstruction with the omitted field. Holding out an endpoint would test extrapolation.</p>
-<div id="5b7cae2e" class="cell" data-execution_count="5">
+<div id="44c3dd75" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> amplitudes(method, training_angles, coordinates, query):</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> method <span class="op">==</span> <span class="st">"linear"</span>:</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.array([np.interp(query, training_angles, row) <span class="cf">for</span> row <span class="kw">in</span> coordinates])</span>
@@ -771,10 +817,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>selected <span class="op">=</span> <span class="bu">min</span>(scores, key<span class="op">=</span>scores.get)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="predict-and-evaluate-the-independent-case" class="level2">
-<h2 class="anchored" data-anchor-id="predict-and-evaluate-the-independent-case">Predict and evaluate the independent case</h2>
+<section id="predict-and-evaluate-the-independent-case" class="level3">
+<h3 class="anchored" data-anchor-id="predict-and-evaluate-the-independent-case">Predict and evaluate the independent case</h3>
 <p>We compare the three reconstructed blocks directly with the dimensionless reference snapshot. The difference uses the same normalization as each field.</p>
-<div id="e126aeb7" class="cell" data-execution_count="6">
+<div id="bfc4550f" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>z_hat <span class="op">=</span> amplitudes(selected, angles, coeff, test_angle)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>prediction <span class="op">=</span> (mean <span class="op">+</span> modes <span class="op">@</span> z_hat).reshape(<span class="dv">3</span>, <span class="op">-</span><span class="dv">1</span>)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>reference <span class="op">=</span> snapshot(solve(test_angle)).reshape(<span class="dv">3</span>, <span class="op">-</span><span class="dv">1</span>)</span>
@@ -783,10 +829,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Relative component errors:"</span>, relative)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="draw-fields-on-the-finite-volume-mesh" class="level2">
-<h2 class="anchored" data-anchor-id="draw-fields-on-the-finite-volume-mesh">Draw fields on the finite-volume mesh</h2>
+<section id="draw-fields-on-the-finite-volume-mesh" class="level3">
+<h3 class="anchored" data-anchor-id="draw-fields-on-the-finite-volume-mesh">Draw fields on the finite-volume mesh</h3>
 <p>One face on the front plane supplies the actual polygon of each cell. We color these faces directly, keeping the solid airfoil empty. Wall-face endpoints give the airfoil outline and the chord of the discretized profile.</p>
-<div id="8d6cd6aa" class="cell" data-execution_count="7">
+<div id="8aa850ee" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> io <span class="im">import</span> BytesIO</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib <span class="im">as</span> mpl</span>
@@ -909,8 +955,388 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-120"><a href="#cb8-120" aria-hidden="true" tabindex="-1"></a>]:</span>
 <span id="cb8-121"><a href="#cb8-121" aria-hidden="true" tabindex="-1"></a>    save_theme_variants(draw, media<span class="op">/</span><span class="ss">f"podi-</span><span class="sc">{</span>stem<span class="sc">}</span><span class="ss">.png"</span>, dpi<span class="op">=</span><span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+</section>
+</section>
+<section id="airfoil-dmd" class="level2">
+<h2 class="anchored" data-anchor-id="airfoil-dmd">Part II — Dynamic mode decomposition</h2>
+<p>We analyze transonic shock buffet on the supercritical ONERA OAT15A airfoil at <span class="math inline">\(\alpha=3.5^\circ\)</span>. The simulation uses a chord of <span class="math inline">\(c=1\)</span> m, a maximum thickness of <span class="math inline">\(0.123c\)</span>, and a blunt trailing edge of thickness <span class="math inline">\(0.005c\)</span>. Can a linear model fitted to the beginning of this velocity record forecast its remainder?</p>
+<p>The freestream conditions are <span class="math inline">\(U_\infty=242.17\)</span> m/s, <span class="math inline">\(T_\infty=273\)</span> K, and <span class="math inline">\(\rho_\infty=0.958\)</span> kg/m³. With <span class="math inline">\(\nu=8.07\times10^{-5}\)</span> m²/s, the chord Reynolds number is <span class="math inline">\(Re_c=U_\infty c/\nu\approx3.0\times10^6\)</span>. The perfect-gas model uses <span class="math inline">\(\gamma=1.4\)</span> and <span class="math inline">\(R=287.7\)</span> J/(kg K), giving <span class="math inline">\(M_\infty=U_\infty/\sqrt{\gamma R T_\infty}\approx0.73\)</span>. These dimensional values describe the CFD setup, whose viscosity was chosen to match the experimental chord Reynolds number.</p>
+<section id="data-and-environment" class="level3">
+<h3 class="anchored" data-anchor-id="data-and-environment">Data and environment</h3>
+<p>The <a href="https://datashare.tu-dresden.de/s/yCjBbrZi2DP5TtN">TU Dresden Datashare archive</a> contains FlowTorch HDF5 fields and mesh geometry. The accompanying XDMF file describes the time series for ParaView. Starting in the course repository root, the following commands download the archive. From <code>notebooks</code>, the Part II cells run independently of the OpenFOAM tutorial.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> ml-cfd/bin/activate</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> datasets/oat15a</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fL</span> <span class="at">--retry</span> 2 https://datashare.tu-dresden.de/s/yCjBbrZi2DP5TtN/download <span class="at">-o</span> datasets/oat15a/airfoil.tar.gz</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">tar</span> <span class="at">-xzf</span> datasets/oat15a/airfoil.tar.gz <span class="at">-C</span> datasets/oat15a</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> notebooks</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The plotting cells use the course’s <code>figure_style.py</code> and <code>figure_utils.py</code>. The course requirements install <code>imageio-ffmpeg</code>, which supplies the video encoder on the supported Linux setup. For an existing environment, rerunning <code>python -m pip install -r requirements.txt</code> from the repository root installs the required loader and encoder. The default renderer uses LaTeX. Setting <code>PODI_RENDERER=mathtext</code> in the course shell selects Matplotlib’s built-in renderer.</p>
+</section>
+<section id="from-mesh-zones-to-one-velocity-state" class="level3">
+<h3 class="anchored" data-anchor-id="from-mesh-zones-to-one-velocity-state">From mesh zones to one velocity state</h3>
+<p>FlowTorch 1.11 introduced support for this multi-zone HDF5 layout. The loader reads the stored times, velocity fields, and mesh geometry directly from the archive.</p>
+<p>The ten mesh partitions contain cell-centered velocity vectors. Native <span class="math inline">\(y\)</span> is the extrusion direction. We use local coordinates <span class="math inline">\((x,y)=(x_{\rm native},z_{\rm native})\)</span> in the airfoil plane, so local <span class="math inline">\(U_y\)</span> means the <strong>third</strong> stored component. We check the discarded component across the record. In these mesh coordinates the leading edge is at <span class="math inline">\((0,0)\)</span> and the trailing edge at approximately <span class="math inline">\((1,0)\)</span> m, giving a chord <span class="math inline">\(c=1\)</span> m. We select cell centers in <span class="math inline">\(-1\le x/c\le5\)</span> and <span class="math inline">\(-1\le y/c\le2\)</span>. Thus the rectangle extends one chord upstream of the leading edge and four downstream of the trailing edge. The same selection defines the fit, the forecast, and the error norms. The rectangle contains 100,765 cells. Each column stacks their local <span class="math inline">\(U_x\)</span> values, followed by their local <span class="math inline">\(U_y\)</span> values in exactly the same zone and cell order.</p>
+<div id="77c4781d" class="cell" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flowtorch.data <span class="im">import</span> HDF5Dataloader</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.collections <span class="im">import</span> PolyCollection</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flowtorch.rom <span class="im">import</span> DMD, Trajectory</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> figure_style <span class="im">import</span> WIDTH_MM, figure_style, resolve_renderer</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> figure_utils <span class="im">import</span> save_theme_variants</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(os.environ.get(<span class="st">"OAT15A_DATA"</span>, <span class="st">"../datasets/oat15a/Janis-SALSA-U-p-rho-T-f32"</span>))</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>media <span class="op">=</span> Path(os.environ.get(<span class="st">"DMD_MEDIA"</span>, <span class="st">"media"</span>))</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>torch.set_num_threads(<span class="bu">min</span>(<span class="dv">4</span>, torch.get_num_threads()))</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>chord <span class="op">=</span> <span class="fl">1.0</span>  <span class="co"># metres, with the leading edge at the origin</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>freestream_speed <span class="op">=</span> <span class="fl">242.17</span>  <span class="co"># m/s</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>convective_time <span class="op">=</span> chord <span class="op">/</span> freestream_speed</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>x_bounds <span class="op">=</span> (<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">5.0</span>)</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>y_bounds <span class="op">=</span> (<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">2.0</span>)</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>view_x <span class="op">=</span> (<span class="op">-</span><span class="fl">0.12</span>, <span class="fl">1.5</span>)</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>view_y <span class="op">=</span> (<span class="op">-</span><span class="fl">0.15</span>, <span class="fl">0.4</span>)</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> selected_cells(geometry):</span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>    centers <span class="op">=</span> geometry.locations</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>    x, y <span class="op">=</span> centers[:, <span class="dv">0</span>] <span class="op">/</span> chord, centers[:, <span class="dv">2</span>] <span class="op">/</span> chord</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ((x <span class="op">&gt;=</span> x_bounds[<span class="dv">0</span>]) <span class="op">&amp;</span> (x <span class="op">&lt;=</span> x_bounds[<span class="dv">1</span>])</span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>            <span class="op">&amp;</span> (y <span class="op">&gt;=</span> y_bounds[<span class="dv">0</span>]) <span class="op">&amp;</span> (y <span class="op">&lt;=</span> y_bounds[<span class="dv">1</span>]))</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a><span class="co"># FlowTorch resolves the companion mesh and concatenates fields in zone_names order.</span></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> HDF5Dataloader(<span class="bu">str</span>(root <span class="op">/</span> <span class="st">"snapshots.h5"</span>)) <span class="im">as</span> loader:</span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a>    write_times <span class="op">=</span> loader.write_times</span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a>    time <span class="op">=</span> np.array(write_times, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">all</span>(np.diff(time) <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a>    geometries <span class="op">=</span> [loader.geometry(zone) <span class="cf">for</span> zone <span class="kw">in</span> loader.zone_names]</span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a>    masks <span class="op">=</span> [selected_cells(geometry) <span class="cf">for</span> geometry <span class="kw">in</span> geometries]</span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a>    mask <span class="op">=</span> np.concatenate(masks)</span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a>    cells <span class="op">=</span> np.count_nonzero(mask)</span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="dv">0</span> <span class="op">&lt;</span> cells <span class="op">&lt;</span> mask.size</span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>    volumes_by_zone <span class="op">=</span> loader.weights_by_zone</span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>    volumes <span class="op">=</span> np.concatenate([volumes_by_zone[z].numpy() <span class="cf">for</span> z <span class="kw">in</span> loader.zone_names])[mask].astype(np.float64)</span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isfinite(volumes).<span class="bu">all</span>() <span class="kw">and</span> (volumes <span class="op">&gt;</span> <span class="dv">0</span>).<span class="bu">all</span>()</span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a>    cell_weights <span class="op">=</span> torch.from_numpy(volumes <span class="op">/</span> volumes.<span class="bu">sum</span>())</span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a>    states <span class="op">=</span> np.empty((<span class="dv">2</span><span class="op">*</span>cells, <span class="bu">len</span>(time)), dtype<span class="op">=</span>np.float64)</span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, instant <span class="kw">in</span> <span class="bu">enumerate</span>(write_times):</span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a>        velocity <span class="op">=</span> loader.load_snapshot(<span class="st">"U"</span>, instant).numpy()[mask]</span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> np.isfinite(velocity).<span class="bu">all</span>() <span class="kw">and</span> np.<span class="bu">abs</span>(velocity[:, <span class="dv">1</span>]).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-8</span></span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a>        states[:, k] <span class="op">=</span> np.concatenate([velocity[:, <span class="dv">0</span>], velocity[:, <span class="dv">2</span>]])</span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a>time_star <span class="op">=</span> time <span class="op">/</span> convective_time</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="recorded-velocity-fields" class="level3">
+<h3 class="anchored" data-anchor-id="recorded-velocity-fields">Recorded velocity fields</h3>
+<p>The display window spans <span class="math inline">\(-0.12\le x/c\le1.5\)</span> and <span class="math inline">\(-0.15\le y/c\le0.4\)</span>. The two panels show the CFD velocity components at the same instant, on the selected mesh region. Each frame corresponds to one saved CFD field. The clock gives convective time; near the end it jumps across the gaps between saved fields. Each component keeps its own color scale throughout playback.</p>
+<video class="light-content" controls="" loop="" muted="" playsinline="" preload="metadata" width="100%" poster="media/oat-dmd-airfoil-record-light.png" aria-label="Recorded streamwise and transverse velocities side by side">
+<source src="media/oat-dmd-airfoil-record-light.mp4" type="video/mp4">
+</video>
+<video class="dark-content" controls="" loop="" muted="" playsinline="" preload="metadata" width="100%" poster="media/oat-dmd-airfoil-record-dark.png" aria-label="Recorded streamwise and transverse velocities side by side">
+<source src="media/oat-dmd-airfoil-record-dark.mp4" type="video/mp4">
+</video>
+</section>
+<section id="chronological-split-and-analytical-dmd-fit" class="level3">
+<h3 class="anchored" data-anchor-id="chronological-split-and-analytical-dmd-fit">Chronological split and analytical DMD fit</h3>
+<p>With 205 snapshots we use the first 153 for training and the last 52 for validation. The training data are uniformly sampled. The validation set includes four late outputs at 2.0, 2.4, 2.8 and 2.8001 s. The forecast starts from the last <strong>training</strong> field and uses elapsed physical time through these gaps.</p>
+<p>We use a fixed teaching rank of 12 and center the velocity about the training mean. As in Part I, each selected cell receives weight <span class="math inline">\(w_i=V_i/\sum_j V_j\)</span>, with the sum over the selected region. We pass the volume fractions to FlowTorch through <code>weight</code>. Its SVD repeats the weights for the two stacked velocity blocks and applies their square roots internally. The input snapshots remain in physical velocity coordinates. FlowTorch constructs its POD basis from the whole training trajectory, then fits the operator to successive coefficient pairs. Disabling stationary initialization selects the unconstrained least-squares fit, allowing growth and decay. The constructor sets the rank and model options. Calling <code>model.fit(...)</code> once supplies the training trajectory, computes its POD basis, and initializes the evolution operator from successive snapshots. This already gives the standard least-squares DMD model used for the spectrum, spatial modes, and forecast. No fine-tuning is needed.</p>
+<div id="9b0c96b0" class="cell" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>cut <span class="op">=</span> <span class="dv">3</span> <span class="op">*</span> <span class="bu">len</span>(time) <span class="op">//</span> <span class="dv">4</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>dt <span class="op">=</span> time[<span class="dv">1</span>] <span class="op">-</span> time[<span class="dv">0</span>]</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> np.allclose(np.diff(time[:cut]), dt)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>train <span class="op">=</span> torch.from_numpy(states[:, :cut])</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_velocity_dmd(training_states, training_times, rank, weight<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Fit a DMD model to columns of a uniformly sampled training trajectory."""</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> DMD(rank<span class="op">=</span>rank, subtract_mean<span class="op">=</span><span class="va">True</span>, stationary_initialization<span class="op">=</span><span class="va">False</span>, mode<span class="op">=</span><span class="st">"evd"</span>, weight<span class="op">=</span>weight)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> torch.no_grad():</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        model.fit(Trajectory(training_states, training_times))</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> model</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fit_velocity_dmd(train, torch.from_numpy(time[:cut]), rank<span class="op">=</span><span class="dv">12</span>, weight<span class="op">=</span>cell_weights)</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> torch.no_grad():</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>    generator <span class="op">=</span> model.operator.numpy()</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>    basis <span class="op">=</span> model.svd.U.numpy()  <span class="co"># FlowTorch returns physical, weight-orthonormal POD modes</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>    z0 <span class="op">=</span> model.encoder(train[:, <span class="dv">0</span>]).numpy()</span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>    forecast <span class="op">=</span> model.predict(train[:, <span class="op">-</span><span class="dv">1</span>], time<span class="op">=</span>torch.from_numpy(time[cut<span class="op">-</span><span class="dv">1</span>:])).mean[:, <span class="dv">1</span>:].numpy()</span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> forecast.shape <span class="op">==</span> states[:, cut:].shape <span class="kw">and</span> np.isfinite(forecast).<span class="bu">all</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="discrete-eigenvalues-strouhal-numbers-and-amplitudes" class="level3">
+<h3 class="anchored" data-anchor-id="discrete-eigenvalues-strouhal-numbers-and-amplitudes">Discrete eigenvalues, Strouhal numbers and amplitudes</h3>
+<p>FlowTorch exposes the physical-time generator. If its eigenpairs are <span class="math inline">\((\nu_j,\widetilde{\boldsymbol{\phi}}_j)\)</span>, the discrete one-step multipliers are <span class="math inline">\(\lambda_j=\exp(\nu_j\Delta t)\)</span>. We normalize each eigenvector to unit length and solve <span class="math inline">\(\widetilde{\boldsymbol{\Phi}}\mathbf b=\mathbf z_0\)</span> at the <strong>first training time</strong>. The modal amplitude is <span class="math inline">\(|b_j|\)</span> for one member of a conjugate pair. The amplitudes refer to the training-mean-subtracted field and depend on the choice of initial time. For a real flow, both conjugate members together reconstruct the oscillation.</p>
+<p>The discrete eigenvalue plot includes both members. The amplitude spectrum shows only <span class="math inline">\(f_j=\mathrm{Im}(\nu_j)/(2\pi)&gt;0\)</span>. The dimensional growth rate is <span class="math inline">\(\gamma_j=\mathrm{Re}(\nu_j)\)</span> in inverse seconds. The growth-rate diagram also includes any zero-frequency modes. We express frequency as the chord-based Strouhal number <span class="math inline">\(St_j=f_j c/U_\infty\)</span> and growth per convective time as <span class="math inline">\(\gamma_j^*=\gamma_j c/U_\infty\)</span>. The time axis uses <span class="math inline">\(t^*=tU_\infty/c\)</span> with the original simulation time origin. FlowTorch receives the recorded times in seconds.</p>
+<div id="2dbd41c3" class="cell" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>rates, vectors <span class="op">=</span> np.linalg.eig(generator)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>vectors <span class="op">/=</span> np.linalg.norm(vectors, axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>b <span class="op">=</span> np.linalg.solve(vectors, z0)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>lam <span class="op">=</span> np.exp(rates <span class="op">*</span> dt)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>freq <span class="op">=</span> rates.imag <span class="op">/</span> (<span class="dv">2</span><span class="op">*</span>np.pi)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>growth <span class="op">=</span> rates.real</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>strouhal <span class="op">=</span> freq <span class="op">*</span> convective_time</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>growth_star <span class="op">=</span> growth <span class="op">*</span> convective_time</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>amp <span class="op">=</span> np.<span class="bu">abs</span>(b)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>positive <span class="op">=</span> np.flatnonzero(freq <span class="op">&gt;</span> <span class="fl">1e-8</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>leading <span class="op">=</span> positive[np.argsort(<span class="op">-</span>amp[positive])[:<span class="dv">3</span>]]</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>order <span class="op">=</span> np.argsort(freq[positive])</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Cells, training and validation snapshots:"</span>, cells, cut, <span class="bu">len</span>(time)<span class="op">-</span>cut)</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Leading positive-frequency modes (St, dimensionless growth rate, amplitude):"</span>)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(np.column_stack([strouhal[leading], growth_star[leading], amp[leading]]))</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>renderer <span class="op">=</span> os.environ.get(<span class="st">"PODI_RENDERER"</span>, <span class="st">"latex"</span>)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> renderer <span class="kw">not</span> <span class="kw">in</span> (<span class="st">"latex"</span>, <span class="st">"mathtext"</span>):</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"PODI_RENDERER must be latex or mathtext"</span>)</span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>style <span class="op">=</span> figure_style(use_tex<span class="op">=</span>resolve_renderer(renderer))</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>width <span class="op">=</span> WIDTH_MM[<span class="st">"double"</span>]<span class="op">/</span><span class="fl">25.4</span></span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spectrum():</span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    plt.rcParams.update(style)</span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(width, <span class="fl">2.5</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>    circle <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">2</span><span class="op">*</span>np.pi, <span class="dv">241</span>)</span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>    ax <span class="op">=</span> axes[<span class="dv">0</span>]</span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>    ax.plot(np.cos(circle), np.sin(circle), color<span class="op">=</span><span class="st">"0.5"</span>, lw<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>    ax.scatter(lam.real, lam.imag, s<span class="op">=</span><span class="dv">16</span>, color<span class="op">=</span><span class="st">"#1f77b4"</span>)</span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>    ax.<span class="bu">set</span>(aspect<span class="op">=</span><span class="st">"equal"</span>, xlabel<span class="op">=</span><span class="vs">r"</span><span class="dv">$\m</span><span class="vs">athrm{Re}</span><span class="kw">(</span><span class="er">\</span><span class="vs">lambda</span><span class="kw">)</span><span class="dv">$</span><span class="vs">"</span>, ylabel<span class="op">=</span><span class="vs">r"</span><span class="dv">$\m</span><span class="vs">athrm{Im}</span><span class="kw">(</span><span class="er">\</span><span class="vs">lambda</span><span class="kw">)</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a>    idx <span class="op">=</span> positive[order]</span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">1</span>].vlines(strouhal[idx], <span class="dv">0</span>, amp[idx], color<span class="op">=</span><span class="st">"#1f77b4"</span>)</span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">1</span>].scatter(strouhal[idx], amp[idx], s<span class="op">=</span><span class="dv">14</span>, color<span class="op">=</span><span class="st">"#1f77b4"</span>)</span>
+<span id="cb12-35"><a href="#cb12-35" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">1</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="vs">r"Strouhal number </span><span class="dv">$</span><span class="vs">St</span><span class="dv">$</span><span class="vs">"</span>, ylabel<span class="op">=</span><span class="vs">r"Amplitude </span><span class="dv">$</span><span class="cf">|</span><span class="vs">b_j</span><span class="cf">|</span><span class="dv">$</span><span class="vs"> </span><span class="kw">(</span><span class="vs">m/s</span><span class="kw">)</span><span class="vs">"</span>)</span>
+<span id="cb12-36"><a href="#cb12-36" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> freq <span class="op">&gt;=</span> <span class="op">-</span><span class="fl">1e-8</span></span>
+<span id="cb12-37"><a href="#cb12-37" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">2</span>].axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"0.5"</span>, lw<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb12-38"><a href="#cb12-38" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">2</span>].scatter(strouhal[keep], growth_star[keep], s<span class="op">=</span><span class="dv">16</span>, color<span class="op">=</span><span class="st">"#1f77b4"</span>)</span>
+<span id="cb12-39"><a href="#cb12-39" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">2</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="vs">r"Strouhal number </span><span class="dv">$</span><span class="vs">St</span><span class="dv">$</span><span class="vs">"</span>, ylabel<span class="op">=</span><span class="vs">r"Growth rate </span><span class="dv">$</span><span class="er">\</span><span class="vs">gamma</span><span class="dv">^</span><span class="op">*</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb12-40"><a href="#cb12-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> fig</span>
+<span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-43"><a href="#cb12-43" aria-hidden="true" tabindex="-1"></a>save_theme_variants(spectrum, media<span class="op">/</span><span class="st">"oat-dmd-strouhal-spectrum.png"</span>, dpi<span class="op">=</span><span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><img src="media/oat-dmd-strouhal-spectrum-light.png" class="light-content img-fluid" style="width:100.0%" alt="Discrete eigenvalues, positive-frequency modal amplitudes and growth rates of the training fit."> <img src="media/oat-dmd-strouhal-spectrum-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Discrete eigenvalues, positive-frequency modal amplitudes and growth rates of the training fit."></p>
+<p>At rank 12 the three largest positive-frequency amplitudes occur at <span class="math inline">\(St=0.0606\)</span>, <span class="math inline">\(0.1213\)</span>, and <span class="math inline">\(0.1832\)</span>. Their dimensionless growth rates are approximately <span class="math inline">\(-0.00054\)</span>, <span class="math inline">\(-0.00206\)</span>, and <span class="math inline">\(-0.0113\)</span>. The latter two frequencies lie near the second and third harmonics of the first. These are rates of the fitted velocity fluctuations over the training window.</p>
+</section>
+<section id="spatial-modes-on-the-airfoil-mesh" class="level3">
+<h3 class="anchored" data-anchor-id="spatial-modes-on-the-airfoil-mesh">Spatial modes on the airfoil mesh</h3>
+<p>For each of the three largest positive-frequency amplitudes we lift the reduced eigenvector through the physical POD basis, returned by the weighted SVD with the square-root scaling already removed. A complex eigenmode has an arbitrary phase. We rotate its largest-magnitude entry onto the positive real axis before showing the real part. The two rows represent local <span class="math inline">\(U_x\)</span> and <span class="math inline">\(U_y\)</span>. Each panel has its own symmetric color scale, set by the 95th percentile of the absolute real component within the displayed window. This makes weaker transverse structures visible. Colorbar extensions indicate saturation in the tails; the plotted values retain the normalization of the joint mode. We draw the original cell faces in Matplotlib to preserve the airfoil boundary. The mode panels and animations zoom in on the whole airfoil and its near wake.</p>
+<p>ParaView can display the original time series by opening <code>snapshots.xdmf</code> beside both HDF5 files. For a derived vector field in a copy of the dataset, each cropped mode component must first be scattered back to its original zone using the same cell mask; unselected cells can be marked as missing. Their native vector layout is <span class="math inline">\((\mathrm{Re}(\phi_x),0,\mathrm{Re}(\phi_y))\)</span>. A derived cell array also needs a corresponding XDMF attribute for ParaView to discover it.</p>
+<div id="f02ac916" class="cell" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> surface_polygons():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    polygons, indices <span class="op">=</span> [], []</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    offset <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> geometry, mask <span class="kw">in</span> <span class="bu">zip</span>(geometries, masks):</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>        points <span class="op">=</span> geometry.points</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        topo <span class="op">=</span> geometry.topology</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        front <span class="op">=</span> points[:, <span class="dv">1</span>].<span class="bu">min</span>()</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>        cursor <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>        local_ids <span class="op">=</span> np.cumsum(mask) <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(geometry.n_cells):</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>            code, count <span class="op">=</span> topo[cursor:cursor<span class="op">+</span><span class="dv">2</span>]</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> code <span class="op">==</span> <span class="dv">16</span>  <span class="co"># XDMF mixed topology: polyhedron</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>            cursor <span class="op">+=</span> <span class="dv">2</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(count):</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>                n <span class="op">=</span> topo[cursor]</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>                ids <span class="op">=</span> topo[cursor<span class="op">+</span><span class="dv">1</span>:cursor<span class="op">+</span><span class="dv">1</span><span class="op">+</span>n]</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>                cursor <span class="op">+=</span> <span class="dv">1</span><span class="op">+</span>n</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> mask[i] <span class="kw">and</span> np.allclose(points[ids, <span class="dv">1</span>], front):</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>                    polygons.append(points[ids][:, [<span class="dv">0</span>, <span class="dv">2</span>]] <span class="op">/</span> chord)</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>                    indices.append(offset <span class="op">+</span> local_ids[i])</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> cursor <span class="op">==</span> <span class="bu">len</span>(topo)</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>        offset <span class="op">+=</span> np.count_nonzero(mask)</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> polygons, np.array(indices)</span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>polygons, shown <span class="op">=</span> surface_polygons()</span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> np.array_equal(np.sort(shown), np.arange(cells))</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>centers_xy <span class="op">=</span> np.concatenate([g.locations[m][:, [<span class="dv">0</span>, <span class="dv">2</span>]] <span class="cf">for</span> g, m <span class="kw">in</span> <span class="bu">zip</span>(geometries, masks)]) <span class="op">/</span> chord</span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>in_view <span class="op">=</span> ((centers_xy[:, <span class="dv">0</span>] <span class="op">&gt;=</span> view_x[<span class="dv">0</span>]) <span class="op">&amp;</span> (centers_xy[:, <span class="dv">0</span>] <span class="op">&lt;=</span> view_x[<span class="dv">1</span>])</span>
+<span id="cb13-30"><a href="#cb13-30" aria-hidden="true" tabindex="-1"></a>           <span class="op">&amp;</span> (centers_xy[:, <span class="dv">1</span>] <span class="op">&gt;=</span> view_y[<span class="dv">0</span>]) <span class="op">&amp;</span> (centers_xy[:, <span class="dv">1</span>] <span class="op">&lt;=</span> view_y[<span class="dv">1</span>]))</span>
+<span id="cb13-31"><a href="#cb13-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-32"><a href="#cb13-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-33"><a href="#cb13-33" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> field_panel(ax, values, limit, cmap):</span>
+<span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a>    collection <span class="op">=</span> PolyCollection(polygons, array<span class="op">=</span>values[shown], cmap<span class="op">=</span>cmap,</span>
+<span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a>                                edgecolors<span class="op">=</span><span class="st">"none"</span>, antialiased<span class="op">=</span><span class="va">False</span>, rasterized<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb13-36"><a href="#cb13-36" aria-hidden="true" tabindex="-1"></a>    collection.set_clim(<span class="op">*</span>limit)</span>
+<span id="cb13-37"><a href="#cb13-37" aria-hidden="true" tabindex="-1"></a>    ax.add_collection(collection)</span>
+<span id="cb13-38"><a href="#cb13-38" aria-hidden="true" tabindex="-1"></a>    ax.<span class="bu">set</span>(aspect<span class="op">=</span><span class="st">"equal"</span>, xlim<span class="op">=</span>view_x, ylim<span class="op">=</span>view_y,</span>
+<span id="cb13-39"><a href="#cb13-39" aria-hidden="true" tabindex="-1"></a>           xlabel<span class="op">=</span><span class="vs">r"</span><span class="dv">$</span><span class="vs">x/c</span><span class="dv">$</span><span class="vs">"</span>, ylabel<span class="op">=</span><span class="vs">r"</span><span class="dv">$</span><span class="vs">y/c</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb13-40"><a href="#cb13-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> collection</span>
+<span id="cb13-41"><a href="#cb13-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-42"><a href="#cb13-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-43"><a href="#cb13-43" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> modes_plot():</span>
+<span id="cb13-44"><a href="#cb13-44" aria-hidden="true" tabindex="-1"></a>    plt.rcParams.update(style)</span>
+<span id="cb13-45"><a href="#cb13-45" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="bu">len</span>(leading), figsize<span class="op">=</span>(width, <span class="fl">3.8</span>), squeeze<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb13-46"><a href="#cb13-46" aria-hidden="true" tabindex="-1"></a>                             layout<span class="op">=</span><span class="st">"constrained"</span>, sharex<span class="op">=</span><span class="va">True</span>, sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb13-47"><a href="#cb13-47" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j, index <span class="kw">in</span> <span class="bu">enumerate</span>(leading):</span>
+<span id="cb13-48"><a href="#cb13-48" aria-hidden="true" tabindex="-1"></a>        mode <span class="op">=</span> basis <span class="op">@</span> vectors[:, index]</span>
+<span id="cb13-49"><a href="#cb13-49" aria-hidden="true" tabindex="-1"></a>        mode <span class="op">*=</span> np.exp(<span class="op">-</span><span class="ot">1j</span><span class="op">*</span>np.angle(mode[np.argmax(<span class="bu">abs</span>(mode))]))</span>
+<span id="cb13-50"><a href="#cb13-50" aria-hidden="true" tabindex="-1"></a>        components <span class="op">=</span> mode.real.reshape(<span class="dv">2</span>, cells)</span>
+<span id="cb13-51"><a href="#cb13-51" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> row, values <span class="kw">in</span> <span class="bu">enumerate</span>(components):</span>
+<span id="cb13-52"><a href="#cb13-52" aria-hidden="true" tabindex="-1"></a>            bound <span class="op">=</span> np.percentile(np.<span class="bu">abs</span>(values[in_view]), <span class="dv">95</span>)</span>
+<span id="cb13-53"><a href="#cb13-53" aria-hidden="true" tabindex="-1"></a>            ax <span class="op">=</span> axes[row, j]</span>
+<span id="cb13-54"><a href="#cb13-54" aria-hidden="true" tabindex="-1"></a>            artist <span class="op">=</span> field_panel(ax, values, (<span class="op">-</span>bound, bound), <span class="st">"RdBu_r"</span>)</span>
+<span id="cb13-55"><a href="#cb13-55" aria-hidden="true" tabindex="-1"></a>            component <span class="op">=</span> (<span class="st">"x"</span>, <span class="st">"y"</span>)[row]</span>
+<span id="cb13-56"><a href="#cb13-56" aria-hidden="true" tabindex="-1"></a>            fig.colorbar(artist, ax<span class="op">=</span>ax, orientation<span class="op">=</span><span class="st">"horizontal"</span>, extend<span class="op">=</span><span class="st">"both"</span>,</span>
+<span id="cb13-57"><a href="#cb13-57" aria-hidden="true" tabindex="-1"></a>                         ticks<span class="op">=</span>[<span class="op">-</span>bound, <span class="dv">0</span>, bound], <span class="bu">format</span><span class="op">=</span><span class="st">"</span><span class="sc">%.1g</span><span class="st">"</span>,</span>
+<span id="cb13-58"><a href="#cb13-58" aria-hidden="true" tabindex="-1"></a>                         label<span class="op">=</span><span class="vs">rf"</span><span class="dv">$\m</span><span class="vs">athrm</span><span class="ch">{{</span><span class="vs">Re</span><span class="ch">}}</span><span class="kw">(</span><span class="er">\</span><span class="vs">phi_</span><span class="ch">{{</span><span class="sc">{</span>component<span class="sc">}</span><span class="ch">}}</span><span class="kw">)</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb13-59"><a href="#cb13-59" aria-hidden="true" tabindex="-1"></a>        axes[<span class="dv">0</span>, j].set_title(<span class="ss">f"$St=</span><span class="sc">{</span>strouhal[index]<span class="sc">:.4f}</span><span class="ss">$"</span>)</span>
+<span id="cb13-60"><a href="#cb13-60" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> fig</span>
+<span id="cb13-61"><a href="#cb13-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-62"><a href="#cb13-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-63"><a href="#cb13-63" aria-hidden="true" tabindex="-1"></a>save_theme_variants(modes_plot, media<span class="op">/</span><span class="st">"oat-dmd-airfoil-modes-strouhal-components.png"</span>, dpi<span class="op">=</span><span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><img src="media/oat-dmd-airfoil-modes-strouhal-components-light.png" class="light-content img-fluid" style="width:100.0%" alt="Real parts of the three leading oscillatory modes, showing both in-plane components."> <img src="media/oat-dmd-airfoil-modes-strouhal-components-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Real parts of the three leading oscillatory modes, showing both in-plane components."></p>
+</section>
+<section id="forecast-against-the-withheld-cfd-fields" class="level3">
+<h3 class="anchored" data-anchor-id="forecast-against-the-withheld-cfd-fields">Forecast against the withheld CFD fields</h3>
+<p>The FlowTorch decoder returns physical velocity and restores the training mean. We compare the full autonomous forecast with both velocity components at every withheld time. For comparison across fits, the reported validation metric remains the unweighted Euclidean relative error over mesh cells. We also evaluate a constant training-mean predictor, since an apparently small velocity error may mostly reflect the steady background. All three field panels (CFD, DMD, and their difference) use the same chord-normalized coordinates <span class="math inline">\((x/c,y/c)\)</span>, with the leading edge at <span class="math inline">\((0,0)\)</span> and the trailing edge at approximately <span class="math inline">\((1,0)\)</span>. The field comparison uses the last frame of the densely sampled window and displays prediction minus CFD on a separately labeled symmetric scale.</p>
+<div id="3a000ba9" class="cell" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>truth <span class="op">=</span> states[:, cut:].reshape(<span class="dv">2</span>, cells, <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>prediction <span class="op">=</span> forecast.reshape(truth.shape)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>mean <span class="op">=</span> states[:, :cut].mean(axis<span class="op">=</span><span class="dv">1</span>).reshape(<span class="dv">2</span>, cells, <span class="dv">1</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>denom <span class="op">=</span> np.linalg.norm(truth, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>error <span class="op">=</span> np.linalg.norm(prediction<span class="op">-</span>truth, axis<span class="op">=</span><span class="dv">1</span>)<span class="op">/</span>denom</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>baseline <span class="op">=</span> np.linalg.norm(mean<span class="op">-</span>truth, axis<span class="op">=</span><span class="dv">1</span>)<span class="op">/</span>denom</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>dense_end <span class="op">=</span> np.flatnonzero(<span class="op">~</span>np.isclose(np.diff(time), dt))[<span class="dv">0</span>] <span class="op">-</span> cut</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Dense-window median relative errors, DMD then training mean:"</span>,</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>      np.median(error[:, :dense_end<span class="op">+</span><span class="dv">1</span>], axis<span class="op">=</span><span class="dv">1</span>), np.median(baseline[:, :dense_end<span class="op">+</span><span class="dv">1</span>], axis<span class="op">=</span><span class="dv">1</span>))</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Final relative errors:"</span>, error[:, <span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_errors():</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    plt.rcParams.update(style)</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(width, <span class="fl">2.8</span>), layout<span class="op">=</span><span class="st">"constrained"</span>, sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ax, sl, title <span class="kw">in</span> <span class="bu">zip</span>(axes, [<span class="bu">slice</span>(<span class="dv">0</span>, dense_end<span class="op">+</span><span class="dv">1</span>), <span class="bu">slice</span>(dense_end<span class="op">+</span><span class="dv">1</span>, <span class="va">None</span>)],</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>                             [<span class="st">"Contiguous holdout"</span>, <span class="st">"Later saved fields"</span>]):</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> row, (label, color) <span class="kw">in</span> <span class="bu">enumerate</span>([(<span class="vs">r"</span><span class="dv">$</span><span class="vs">U_x</span><span class="dv">$</span><span class="vs">"</span>, <span class="st">"#1f77b4"</span>), (<span class="vs">r"</span><span class="dv">$</span><span class="vs">U_y</span><span class="dv">$</span><span class="vs">"</span>, <span class="st">"#ff7f0e"</span>)]):</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>            ax.plot(time_star[cut:][sl], <span class="dv">100</span><span class="op">*</span>error[row,sl], <span class="st">"o"</span>, ms<span class="op">=</span><span class="dv">3</span>, color<span class="op">=</span>color, label<span class="op">=</span>label<span class="op">+</span><span class="st">" DMD"</span>)</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>            ax.plot(time_star[cut:][sl], <span class="dv">100</span><span class="op">*</span>baseline[row,sl], <span class="st">"+"</span>, color<span class="op">=</span>color, label<span class="op">=</span>label<span class="op">+</span><span class="st">" mean"</span>)</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>        ax.<span class="bu">set</span>(title<span class="op">=</span>title, xlabel<span class="op">=</span><span class="vs">r"Convective time </span><span class="dv">$</span><span class="vs">t</span><span class="dv">^</span><span class="op">*</span><span class="dv">$</span><span class="vs">"</span>, yscale<span class="op">=</span><span class="st">"log"</span>)</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">0</span>].set_ylabel(<span class="st">"Relative field error (percent)"</span>)</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">0</span>].legend(fontsize<span class="op">=</span><span class="dv">8</span>, ncol<span class="op">=</span><span class="dv">2</span>, loc<span class="op">=</span><span class="st">"upper center"</span>, bbox_to_anchor<span class="op">=</span>(<span class="fl">0.5</span>,<span class="op">-</span><span class="fl">.32</span>))</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> fig</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fields():</span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    plt.rcParams.update(style)</span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(width, <span class="fl">3.8</span>), layout<span class="op">=</span><span class="st">"constrained"</span>,</span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>                             sharex<span class="op">=</span><span class="va">True</span>, sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> row, symbol <span class="kw">in</span> <span class="bu">enumerate</span>([<span class="vs">r"</span><span class="dv">$</span><span class="vs">U_x</span><span class="dv">$</span><span class="vs">"</span>, <span class="vs">r"</span><span class="dv">$</span><span class="vs">U_y</span><span class="dv">$</span><span class="vs">"</span>]):</span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>        ref <span class="op">=</span> truth[row, :, dense_end]</span>
+<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a>        pred <span class="op">=</span> prediction[row, :, dense_end]</span>
+<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a>        pair <span class="op">=</span> np.concatenate((ref[in_view], pred[in_view]))</span>
+<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>        limits <span class="op">=</span> (pair.<span class="bu">min</span>(), pair.<span class="bu">max</span>())</span>
+<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> col, field <span class="kw">in</span> <span class="bu">enumerate</span>([ref, pred, pred<span class="op">-</span>ref]):</span>
+<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>            bound <span class="op">=</span> np.<span class="bu">max</span>(<span class="bu">abs</span>(field[in_view]))</span>
+<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>            artist <span class="op">=</span> field_panel(axes[row,col], field, limits <span class="cf">if</span> col<span class="op">&lt;</span><span class="dv">2</span> <span class="cf">else</span> (<span class="op">-</span>bound,bound),</span>
+<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>                                 <span class="st">"viridis"</span> <span class="cf">if</span> col<span class="op">&lt;</span><span class="dv">2</span> <span class="cf">else</span> <span class="st">"RdBu_r"</span>)</span>
+<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>            fig.colorbar(artist, ax<span class="op">=</span>axes[row,col], orientation<span class="op">=</span><span class="st">"horizontal"</span>, label<span class="op">=</span>symbol<span class="op">+</span><span class="st">" (m/s)"</span>)</span>
+<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ax, title <span class="kw">in</span> <span class="bu">zip</span>(axes[<span class="dv">0</span>], [<span class="st">"CFD"</span>, <span class="st">"DMD"</span>, <span class="st">"DMD minus CFD"</span>]):</span>
+<span id="cb14-42"><a href="#cb14-42" aria-hidden="true" tabindex="-1"></a>        ax.set_title(title)</span>
+<span id="cb14-43"><a href="#cb14-43" aria-hidden="true" tabindex="-1"></a>    fig.suptitle(<span class="ss">f"Withheld field at $t^*=</span><span class="sc">{</span>time_star[cut<span class="op">+</span>dense_end]<span class="sc">:.2f}</span><span class="ss">$"</span>)</span>
+<span id="cb14-44"><a href="#cb14-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> fig</span>
+<span id="cb14-45"><a href="#cb14-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-46"><a href="#cb14-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-47"><a href="#cb14-47" aria-hidden="true" tabindex="-1"></a>save_theme_variants(forecast_errors, media<span class="op">/</span><span class="st">"oat-dmd-convective-errors.png"</span>, dpi<span class="op">=</span><span class="dv">300</span>)</span>
+<span id="cb14-48"><a href="#cb14-48" aria-hidden="true" tabindex="-1"></a>save_theme_variants(forecast_fields, media<span class="op">/</span><span class="st">"oat-dmd-airfoil-fields.png"</span>, dpi<span class="op">=</span><span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><img src="media/oat-dmd-convective-errors-light.png" class="light-content img-fluid" style="width:100.0%" alt="Relative forecast errors against the withheld velocity fields, compared with the training mean."> <img src="media/oat-dmd-convective-errors-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="Relative forecast errors against the withheld velocity fields, compared with the training mean."></p>
+<p><img src="media/oat-dmd-airfoil-fields-light.png" class="light-content img-fluid" style="width:100.0%" alt="CFD, DMD and signed errors for both local velocity components."> <img src="media/oat-dmd-airfoil-fields-dark.png" class="dark-content img-fluid" style="width:100.0%" alt="CFD, DMD and signed errors for both local velocity components."></p>
+<p>In the contiguous holdout (0.906–1.000 s), the median DMD errors are 2.20% for local <span class="math inline">\(U_x\)</span> and 4.04% for local <span class="math inline">\(U_y\)</span>. Predicting the training mean gives 8.93% and 13.58%, respectively. At the final saved time (2.8001 s), the DMD errors are 4.07% and 7.48%. The records at 2.8 and 2.8001 s nearly overlap on the time axis. The gaps between later outputs leave the intervening trajectory unobserved.</p>
+</section>
+<section id="forecast-rollout-on-the-validation-data" class="level3">
+<h3 class="anchored" data-anchor-id="forecast-rollout-on-the-validation-data">Forecast rollout on the validation data</h3>
+<p>Each row follows one velocity component. CFD is on the left and DMD on the right, with a common color scale for the pair. Both columns use the same 52 withheld times. The final four frames are the later saved fields.</p>
+<video class="light-content" controls="" loop="" muted="" playsinline="" preload="metadata" width="100%" poster="media/oat-dmd-airfoil-validation-light.png" aria-label="Withheld CFD and DMD velocity fields side by side">
+<source src="media/oat-dmd-airfoil-validation-light.mp4" type="video/mp4">
+</video>
+<video class="dark-content" controls="" loop="" muted="" playsinline="" preload="metadata" width="100%" poster="media/oat-dmd-airfoil-validation-dark.png" aria-label="Withheld CFD and DMD velocity fields side by side">
+<source src="media/oat-dmd-airfoil-validation-dark.mp4" type="video/mp4">
+</video>
+<p>The mesh and the camera stay fixed, so we rasterize the cell indices once. Each movie pixel then takes the value of its original finite-volume cell. Pixels outside the mesh, including the airfoil interior, stay masked.</p>
+<div id="0dd5f31a" class="cell" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> imageio_ffmpeg</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> PIL <span class="im">import</span> Image, ImageDraw</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.animation <span class="im">import</span> FFMpegWriter</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pixel_cells(polygons, shown, nx<span class="op">=</span><span class="dv">720</span>):</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    dx <span class="op">=</span> (view_x[<span class="dv">1</span>] <span class="op">-</span> view_x[<span class="dv">0</span>]) <span class="op">/</span> nx</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    ny <span class="op">=</span> <span class="bu">round</span>((view_y[<span class="dv">1</span>] <span class="op">-</span> view_y[<span class="dv">0</span>]) <span class="op">/</span> dx)</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    image <span class="op">=</span> Image.new(<span class="st">"I"</span>, (nx, ny), <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    draw <span class="op">=</span> ImageDraw.Draw(image)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> polygon, cell <span class="kw">in</span> <span class="bu">zip</span>(polygons, shown):</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (polygon[:, <span class="dv">0</span>].<span class="bu">max</span>() <span class="op">&lt;</span> view_x[<span class="dv">0</span>] <span class="kw">or</span> polygon[:, <span class="dv">0</span>].<span class="bu">min</span>() <span class="op">&gt;</span> view_x[<span class="dv">1</span>]</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>                <span class="kw">or</span> polygon[:, <span class="dv">1</span>].<span class="bu">max</span>() <span class="op">&lt;</span> view_y[<span class="dv">0</span>] <span class="kw">or</span> polygon[:, <span class="dv">1</span>].<span class="bu">min</span>() <span class="op">&gt;</span> view_y[<span class="dv">1</span>]):</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">continue</span></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>        xy <span class="op">=</span> np.column_stack(((polygon[:, <span class="dv">0</span>] <span class="op">-</span> view_x[<span class="dv">0</span>]) <span class="op">/</span> dx,</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>                              (view_y[<span class="dv">1</span>] <span class="op">-</span> polygon[:, <span class="dv">1</span>]) <span class="op">/</span> dx))</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>        draw.polygon([<span class="bu">tuple</span>(point) <span class="cf">for</span> point <span class="kw">in</span> xy], fill<span class="op">=</span><span class="bu">int</span>(cell))</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.asarray(image)</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>pixels <span class="op">=</span> pixel_cells(polygons, shown)</span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>outside <span class="op">=</span> pixels <span class="op">&lt;</span> <span class="dv">0</span></span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>record <span class="op">=</span> states.reshape(<span class="dv">2</span>, cells, <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> velocity_movie(stem, times, reference, predicted<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a>    comparison <span class="op">=</span> predicted <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>    series <span class="op">=</span> [reference[<span class="dv">0</span>], reference[<span class="dv">1</span>]] <span class="cf">if</span> <span class="kw">not</span> comparison <span class="cf">else</span> [</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>        reference[<span class="dv">0</span>], predicted[<span class="dv">0</span>], reference[<span class="dv">1</span>], predicted[<span class="dv">1</span>]]</span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>    components <span class="op">=</span> [<span class="dv">0</span>, <span class="dv">1</span>] <span class="cf">if</span> <span class="kw">not</span> comparison <span class="cf">else</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>]</span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a>    titles <span class="op">=</span> [<span class="vs">r"</span><span class="dv">$</span><span class="vs">U_x</span><span class="dv">$</span><span class="vs">"</span>, <span class="vs">r"</span><span class="dv">$</span><span class="vs">U_y</span><span class="dv">$</span><span class="vs">"</span>] <span class="cf">if</span> <span class="kw">not</span> comparison <span class="cf">else</span> [<span class="st">"CFD"</span>, <span class="st">"DMD"</span>, <span class="st">"CFD"</span>, <span class="st">"DMD"</span>]</span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>    limits <span class="op">=</span> [(<span class="bu">min</span>(a[in_view].<span class="bu">min</span>() <span class="cf">for</span> a, c <span class="kw">in</span> <span class="bu">zip</span>(series, components) <span class="cf">if</span> c <span class="op">==</span> row),</span>
+<span id="cb15-33"><a href="#cb15-33" aria-hidden="true" tabindex="-1"></a>               <span class="bu">max</span>(a[in_view].<span class="bu">max</span>() <span class="cf">for</span> a, c <span class="kw">in</span> <span class="bu">zip</span>(series, components) <span class="cf">if</span> c <span class="op">==</span> row))</span>
+<span id="cb15-34"><a href="#cb15-34" aria-hidden="true" tabindex="-1"></a>              <span class="cf">for</span> row <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)]</span>
+<span id="cb15-35"><a href="#cb15-35" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> theme <span class="kw">in</span> (<span class="st">"light"</span>, <span class="st">"dark"</span>):</span>
+<span id="cb15-36"><a href="#cb15-36" aria-hidden="true" tabindex="-1"></a>        settings <span class="op">=</span> [<span class="st">"default"</span>]</span>
+<span id="cb15-37"><a href="#cb15-37" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> theme <span class="op">==</span> <span class="st">"dark"</span>:</span>
+<span id="cb15-38"><a href="#cb15-38" aria-hidden="true" tabindex="-1"></a>            settings.extend([<span class="st">"dark_background"</span>, {<span class="st">"figure.facecolor"</span>: <span class="st">"#111111"</span>,</span>
+<span id="cb15-39"><a href="#cb15-39" aria-hidden="true" tabindex="-1"></a>                                                 <span class="st">"axes.facecolor"</span>: <span class="st">"#111111"</span>}])</span>
+<span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> plt.style.context(settings), plt.rc_context(style):</span>
+<span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a>            fig, axes <span class="op">=</span> plt.subplots(<span class="dv">2</span> <span class="cf">if</span> comparison <span class="cf">else</span> <span class="dv">1</span>, <span class="dv">2</span>, squeeze<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb15-42"><a href="#cb15-42" aria-hidden="true" tabindex="-1"></a>                                     figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">5.0</span> <span class="cf">if</span> comparison <span class="cf">else</span> <span class="fl">2.8</span>))</span>
+<span id="cb15-43"><a href="#cb15-43" aria-hidden="true" tabindex="-1"></a>            artists <span class="op">=</span> []</span>
+<span id="cb15-44"><a href="#cb15-44" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> ax, values, row, title <span class="kw">in</span> <span class="bu">zip</span>(axes.flat, series, components, titles):</span>
+<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a>                lower, upper <span class="op">=</span> limits[row]</span>
+<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a>                artist <span class="op">=</span> ax.imshow(np.ma.array(values[pixels, <span class="dv">0</span>], mask<span class="op">=</span>outside),</span>
+<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a>                                   extent<span class="op">=</span>(<span class="op">*</span>view_x, <span class="op">*</span>view_y), origin<span class="op">=</span><span class="st">"upper"</span>,</span>
+<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a>                                   interpolation<span class="op">=</span><span class="st">"nearest"</span>, cmap<span class="op">=</span><span class="st">"viridis"</span>, vmin<span class="op">=</span>lower, vmax<span class="op">=</span>upper)</span>
+<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a>                artists.append(artist)</span>
+<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a>                ax.<span class="bu">set</span>(title<span class="op">=</span>title, xlabel<span class="op">=</span><span class="vs">r"</span><span class="dv">$</span><span class="vs">x/c</span><span class="dv">$</span><span class="vs">"</span>, ylabel<span class="op">=</span><span class="vs">r"</span><span class="dv">$</span><span class="vs">y/c</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a>                label <span class="op">=</span> (<span class="vs">r"</span><span class="dv">$</span><span class="vs">U_x</span><span class="dv">$</span><span class="vs">"</span> <span class="cf">if</span> row <span class="op">==</span> <span class="dv">0</span> <span class="cf">else</span> <span class="vs">r"</span><span class="dv">$</span><span class="vs">U_y</span><span class="dv">$</span><span class="vs">"</span>) <span class="op">+</span> <span class="st">" (m/s)"</span></span>
+<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a>                fig.colorbar(artist, ax<span class="op">=</span>ax, orientation<span class="op">=</span><span class="st">"horizontal"</span>, pad<span class="op">=</span><span class="fl">.29</span>, fraction<span class="op">=</span><span class="fl">.055</span>, aspect<span class="op">=</span><span class="dv">40</span>, label<span class="op">=</span>label)</span>
+<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a>            fig.suptitle(<span class="vs">r"Convective time </span><span class="dv">$</span><span class="vs">t</span><span class="dv">^</span><span class="op">*</span><span class="vs">=</span><span class="dv">$</span><span class="vs">"</span>, x<span class="op">=</span><span class="fl">.49</span>, ha<span class="op">=</span><span class="st">"right"</span>)</span>
+<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Only the changing decimal digits use native text, avoiding a TeX run per frame.</span></span>
+<span id="cb15-55"><a href="#cb15-55" aria-hidden="true" tabindex="-1"></a>            clock <span class="op">=</span> fig.text(<span class="fl">.50</span>, <span class="fl">.98</span>, <span class="st">""</span>, va<span class="op">=</span><span class="st">"top"</span>, usetex<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb15-56"><a href="#cb15-56" aria-hidden="true" tabindex="-1"></a>            fig.subplots_adjust(left<span class="op">=</span><span class="fl">.075</span>, right<span class="op">=</span><span class="fl">.985</span>, bottom<span class="op">=</span><span class="fl">.22</span> <span class="cf">if</span> <span class="kw">not</span> comparison <span class="cf">else</span> <span class="fl">.11</span>,</span>
+<span id="cb15-57"><a href="#cb15-57" aria-hidden="true" tabindex="-1"></a>                                top<span class="op">=</span><span class="fl">.79</span> <span class="cf">if</span> <span class="kw">not</span> comparison <span class="cf">else</span> <span class="fl">.88</span>, wspace<span class="op">=</span><span class="fl">.23</span>, hspace<span class="op">=</span><span class="fl">.94</span>)</span>
+<span id="cb15-58"><a href="#cb15-58" aria-hidden="true" tabindex="-1"></a>            target <span class="op">=</span> media <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>stem<span class="sc">}</span><span class="ss">-</span><span class="sc">{</span>theme<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb15-59"><a href="#cb15-59" aria-hidden="true" tabindex="-1"></a>            plt.rcParams[<span class="st">"animation.ffmpeg_path"</span>] <span class="op">=</span> imageio_ffmpeg.get_ffmpeg_exe()</span>
+<span id="cb15-60"><a href="#cb15-60" aria-hidden="true" tabindex="-1"></a>            writer <span class="op">=</span> FFMpegWriter(fps<span class="op">=</span><span class="dv">12</span>, codec<span class="op">=</span><span class="st">"libx264"</span>,</span>
+<span id="cb15-61"><a href="#cb15-61" aria-hidden="true" tabindex="-1"></a>                                  extra_args<span class="op">=</span>[<span class="st">"-pix_fmt"</span>, <span class="st">"yuv420p"</span>, <span class="st">"-movflags"</span>, <span class="st">"+faststart"</span>])</span>
+<span id="cb15-62"><a href="#cb15-62" aria-hidden="true" tabindex="-1"></a>            <span class="cf">with</span> writer.saving(fig, <span class="bu">str</span>(target) <span class="op">+</span> <span class="st">".mp4"</span>, dpi<span class="op">=</span><span class="dv">150</span>):</span>
+<span id="cb15-63"><a href="#cb15-63" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> k, instant <span class="kw">in</span> <span class="bu">enumerate</span>(times):</span>
+<span id="cb15-64"><a href="#cb15-64" aria-hidden="true" tabindex="-1"></a>                    clock.set_text(<span class="ss">f"</span><span class="sc">{</span>instant<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb15-65"><a href="#cb15-65" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> artist, values <span class="kw">in</span> <span class="bu">zip</span>(artists, series):</span>
+<span id="cb15-66"><a href="#cb15-66" aria-hidden="true" tabindex="-1"></a>                        artist.set_data(np.ma.array(values[pixels, k], mask<span class="op">=</span>outside))</span>
+<span id="cb15-67"><a href="#cb15-67" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">if</span> k <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb15-68"><a href="#cb15-68" aria-hidden="true" tabindex="-1"></a>                        fig.savefig(<span class="bu">str</span>(target) <span class="op">+</span> <span class="st">".png"</span>, dpi<span class="op">=</span><span class="dv">150</span>)</span>
+<span id="cb15-69"><a href="#cb15-69" aria-hidden="true" tabindex="-1"></a>                    writer.grab_frame()</span>
+<span id="cb15-70"><a href="#cb15-70" aria-hidden="true" tabindex="-1"></a>            plt.close(fig)</span>
+<span id="cb15-71"><a href="#cb15-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-72"><a href="#cb15-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-73"><a href="#cb15-73" aria-hidden="true" tabindex="-1"></a>velocity_movie(<span class="st">"oat-dmd-airfoil-record"</span>, time_star, record)</span>
+<span id="cb15-74"><a href="#cb15-74" aria-hidden="true" tabindex="-1"></a>velocity_movie(<span class="st">"oat-dmd-airfoil-validation"</span>, time_star[cut:], truth, prediction)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 
 
+</section>
 </section>
 
 </main> <!-- /main -->

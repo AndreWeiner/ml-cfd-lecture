@@ -6,4 +6,5 @@ jupyterlab
 scikit-learn
 botorch
 gpytorch
-flowtorch-fluid[all]
+flowtorch-fluid[all]>=1.11.0
+imageio-ffmpeg

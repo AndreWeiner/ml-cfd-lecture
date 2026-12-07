@@ -11,10 +11,11 @@ After this lecture, we should be able to:
 - Assemble dimensionless velocity and pressure snapshots on a finite-volume mesh and explain how cell-volume weighting affects the POD basis.
 - Use singular values and modal coefficients to choose a reduced representation and compare coefficient interpolants using training cases.
 - Reconstruct a flow field at a new operating point and assess its accuracy against an independent CFD calculation.
+- Fit a one-step DMD operator to snapshot pairs and interpret its eigenvalues as frequencies and growth rates.
 
 ## Why reduce the order of a flow model?
 
-Suppose we have computed the steady pressure field around an airfoil at several angles of attack. A designer now asks what happens at an angle between two of our simulations. Running CFD again would give us another full field. If the question comes up hundreds of times during a design study, can we reuse what we already know about how the pressure distribution changes?
+In a design study, we have computed the steady pressure field around an airfoil at several angles of attack. A designer now asks what happens at an angle between two of our simulations. Running CFD again would give us another full field. If the question comes up hundreds of times during a design study, can we reuse what we already know about how the pressure distribution changes?
 
 In the [previous lecture](coherent_structures.qmd), we saw that a few spatial modes can describe much of the variation in a sequence of flow fields. If we store the modes and their coefficients, we can reconstruct a snapshot. To answer the designer's question, we need one more ingredient: a way to **predict the coefficients for a case we have not computed**. The cost of building that predictor and collecting its training data is paid up front. The potential saving comes when we evaluate it repeatedly [@benner2015parametric].
 
@@ -29,9 +30,9 @@ The first distinction is what we want to predict. For a steady airfoil flow, we 
 
 ### From snapshots to predictions
 
-1. **Reduce the dimension.** We collect the field values of one snapshot in a vector $\mathbf{x}$ of length $M$. An encoder $E$ maps it to $\mathbf{z}=E(\mathbf{x})$ with only $r$ entries, where $r\ll M$. For proper orthogonal decomposition (POD), these entries are the coefficients of the retained modes. The space in which $\mathbf{z}$ lives is the *latent space*.
-2. **Predict in the latent space.** Each training snapshot gives us a target $\mathbf{z}_i=E(\mathbf{x}_i)$. We pair it with the information $\mathbf{q}_i$ that would be available when making that prediction. For a steady field, this might be the angle of attack. For a forecast, it might be the preceding latent state and a prescribed input. We fit a predictor $g$ to these pairs. Given a new query $\mathbf{q}$, we can then estimate the unknown coordinates as $\hat{\mathbf{z}}=g(\mathbf{q})$. A classifier can also use latent coordinates to identify a buffet regime or select a regime-specific predictor. Reconstructing an individual pressure field still requires an estimate of its coordinates.
-3. **Reconstruct the state.** A decoder $D$ maps the predicted coordinates back to the grid, giving $\hat{\mathbf{x}}=D(\hat{\mathbf{z}})$. For POD of mean-subtracted snapshots this amounts to adding the predicted weighted sum of modes to the mean field. Even exact coefficients leave a reconstruction error if the discarded modes contain part of the field.
+1. **Dimensionality reduction.** We collect the field values of one snapshot in a vector $\mathbf{x}$ of length $M$. An encoder $E$ maps it to $\mathbf{z}=E(\mathbf{x})$ with only $r$ entries, where $r\ll M$. For proper orthogonal decomposition (POD), these entries are the coefficients of the retained modes. The space in which $\mathbf{z}$ lives is the *latent space*.
+2. **Prediction in the latent space.** Each training snapshot gives us a target $\mathbf{z}_i=E(\mathbf{x}_i)$. We pair it with the information $\mathbf{q}_i$ that would be available when making that prediction. For a steady field, this might be the angle of attack. For a forecast, it might be the preceding latent state and a prescribed input. We fit a predictor $g$ to these pairs. Given a new query $\mathbf{q}$, we can then estimate the unknown coordinates as $\hat{\mathbf{z}}=g(\mathbf{q})$. A classifier can also use latent coordinates to identify a buffet regime or select a regime-specific predictor. Reconstructing an individual pressure field still requires an estimate of its coordinates.
+3. **State reconstruction.** A decoder $D$ maps the predicted coordinates back to the grid, giving $\hat{\mathbf{x}}=D(\hat{\mathbf{z}})$. For POD of mean-subtracted snapshots this amounts to adding the predicted weighted sum of modes to the mean field. Even exact coefficients leave a reconstruction error if the discarded modes contain part of the field.
 
 ![Training pairs a query with the coordinates of an observed snapshot. At prediction, a new query gives estimated coordinates and a reconstructed field.](media/rom-workflow-light.svg){.light-content width=100%}
 ![Training pairs a query with the coordinates of an observed snapshot. At prediction, a new query gives estimated coordinates and a reconstructed field.](media/rom-workflow-dark.svg){.dark-content width=100%}
@@ -42,7 +43,7 @@ For a new steady operating point, we already know the query from the specified c
 
 ### A field at a new operating point
 
-For steady airfoil flow, let $\boldsymbol{\mu}=(\alpha,M_\infty,Re)$ collect the angle of attack, freestream Mach number, and Reynolds number. We assume a single steady solution on the branch of interest. Each training simulation or experiment gives us a field $\mathbf{x}_i$ paired with its operating point $\boldsymbol{\mu}_i$. After encoding the fields, we fit a map $g$ to the pairs $(\boldsymbol{\mu}_i,\mathbf{z}_i)$. A prediction then takes the form
+For steady airfoil flow, the parameter vector $\boldsymbol{\mu}=(\alpha,M_\infty,Re)$ collects the angle of attack, freestream Mach number, and Reynolds number. We assume a single steady solution on the branch of interest. Each training simulation or experiment gives us a field $\mathbf{x}_i$ paired with its operating point $\boldsymbol{\mu}_i$. After encoding the fields, we fit a map $g$ to the pairs $(\boldsymbol{\mu}_i,\mathbf{z}_i)$. A prediction then takes the form
 
 $$
 \hat{\mathbf{z}}=g(\boldsymbol{\mu}), \qquad \hat{\mathbf{x}}=D(\hat{\mathbf{z}}).
@@ -52,7 +53,7 @@ This is a **steady parametric ROM**. One example is POD with interpolation (PODI
 
 ### A field at a later time
 
-Now suppose the airfoil is held fixed and the flow exhibits transonic buffet. Even at constant operating conditions the shock can oscillate. A single steady field cannot tell us where the shock will be a few time steps from now. We use time-ordered snapshots and initialize a predictor from the observed state. In the simplest **autoregressive** model, each predicted state becomes the input to the next step:
+At a fixed airfoil and constant operating conditions, the flow can still exhibit transonic buffet. The shock then oscillates in time. A single steady field cannot tell us where the shock will be a few time steps from now. We use time-ordered snapshots and initialize a predictor from the observed state. In the simplest **autoregressive** model, each predicted state becomes the input to the next step:
 
 $$
 \mathbf{z}_0=E(\mathbf{x}_0),\qquad \hat{\mathbf{z}}_1=F(\mathbf{z}_0),\qquad
@@ -82,7 +83,7 @@ The flowTorch library supports reduced-order modeling of fluid flows [@weiner202
 
 ### The prediction problem
 
-Suppose we know the steady flow past an airfoil at angles of attack of $0^\circ$, $2^\circ$, $4^\circ$, $6^\circ$, and $8^\circ$. Can we predict the two in-plane velocity components and the pressure at $5^\circ$? We use **proper orthogonal decomposition with interpolation** (PODI): the CFD snapshots provide spatial patterns shared across the operating points, and an interpolant predicts how strongly each pattern contributes at a new angle.
+Our training data describe the steady flow past an airfoil at angles of attack of $0^\circ$, $2^\circ$, $4^\circ$, $6^\circ$, and $8^\circ$. Can we predict the two in-plane velocity components and the pressure at $5^\circ$? We use **proper orthogonal decomposition with interpolation** (PODI): the CFD snapshots provide spatial patterns shared across the operating points, and an interpolant predicts how strongly each pattern contributes at a new angle.
 
 Our example is the steady, incompressible `simpleFoam/airFoil2D` case in OpenFOAM v2606. The chord joins the leading and trailing edges of the airfoil. Its length on the supplied mesh is $c\approx35.05\,\mathrm{m}$. We keep the geometry, kinematic viscosity ($10^{-5}\,\mathrm{m^2/s}$), and freestream speed ($U_\infty=26\,\mathrm{m/s}$) fixed and vary the direction of the incoming flow. We measure $\alpha$ counterclockwise from the mesh chord to the incoming velocity vector. The chord is inclined by $\beta\approx-0.50^\circ$ to the mesh $x$ axis, so the imposed vector is $U_\infty(\cos(\beta+\alpha),\sin(\beta+\alpha),0)$. The sketch exaggerates the angle for clarity.
 
@@ -106,7 +107,7 @@ At zero incidence, pressure and streamwise velocity look similar above and below
 
 ### From three fields to one snapshot
 
-Let $i=1,\ldots,P$ index the $P=10{,}720$ mesh cells and let $j=1,\ldots,N$ index the $N=5$ training angles in increasing order. For the solution at angle $\alpha_j$, cell $i$ supplies three scalar values: the two mesh-axis velocities $u_{x,i}^{(j)}$ and $u_{y,i}^{(j)}$, and the kinematic pressure $p_i^{(j)}$. We use the same cell numbering and pressure reference in every run.
+The index $i=1,\ldots,P$ identifies one of the $P=10{,}720$ mesh cells, and $j=1,\ldots,N$ indexes the $N=5$ training angles in increasing order. For the solution at angle $\alpha_j$, cell $i$ supplies three scalar values: the two mesh-axis velocities $u_{x,i}^{(j)}$ and $u_{y,i}^{(j)}$, and the kinematic pressure $p_i^{(j)}$. We use the same cell numbering and pressure reference in every run.
 
 To construct snapshot $j$, we first read the streamwise velocity in cell order, from cell 1 through cell $P$. We repeat this for the transverse velocity and then for pressure. Dividing by the respective freestream scales before stacking gives one dimensionless column vector:
 
@@ -135,15 +136,15 @@ Reading down column $j$ gives the full state at one angle. Reading across a row 
 
 ### Why weight the POD by cell volume?
 
-Imagine subdividing a cell into four equal cells while leaving a field approximation and its local error unchanged. In an unweighted sum of squared errors, this region would now count four times as much. Such a norm gives regions of high mesh density, including the region close to the airfoil, extra influence simply because we sample them more often. Weighting each contribution by its cell volume instead approximates a spatial integral: the four smaller contributions add up to the original one.
+If we subdivide a cell into four equal cells, each can carry the same field approximation and local error as the original cell. In an unweighted sum of squared errors, this region would now count four times as much. Such a norm gives regions of high mesh density, including the region close to the airfoil, extra influence simply because we sample them more often. Weighting each contribution by its cell volume instead approximates a spatial integral: the four smaller contributions add up to the original one.
 
 We use volume fractions $w_i=V_i/\sum_{k=1}^P V_k$ and repeat them for each dimensionless field. With $\mathbf{W}_c=\operatorname{diag}(w_1,\ldots,w_P)$ and $\mathbf{W}=\operatorname{diag}(\mathbf{W}_c,\mathbf{W}_c,\mathbf{W}_c)$, the squared norm $\mathbf{e}^\mathsf{T}\mathbf{W}\mathbf{e}$ sums the volume-averaged squared errors in the three components. This reduces mesh-density bias. It also specifies what we value: over this large external domain the far field occupies considerable volume. Accuracy at the airfoil wall would call for a separate local assessment.
 
 We compute the thin SVD of the weighted, centered snapshots and retain the first $r$ directions:
 
 $$
-\mathbf{W}^{1/2}\mathbf{X}_c=\mathbf{Q}\boldsymbol{\Sigma} \mathbf{V}^\mathsf{T},\qquad
-\boldsymbol{\Phi}_r=\mathbf{W}^{-1/2}\mathbf{Q}_r,\qquad
+\mathbf{W}^{1/2}\mathbf{X}_c=\mathbf{U}\boldsymbol{\Sigma} \mathbf{V}^\mathsf{T},\qquad
+\boldsymbol{\Phi}_r=\mathbf{W}^{-1/2}\mathbf{U}_r,\qquad
 \mathbf{Z}=\boldsymbol{\Phi}_r^\mathsf{T}\mathbf{W}\mathbf{X}_c=\boldsymbol{\Sigma}_r\mathbf{V}_r^\mathsf{T}.
 $$
 
@@ -181,7 +182,224 @@ Each row uses matching limits for CFD and PODI. The difference column uses a sma
 
 ## Time-dependent reduced-order models
 
-This section will be added soon.
+### Dynamic mode decomposition
+
+As an example, we record a cylinder wake at equal time intervals and compute POD on the centered velocity snapshots. Shuffling the snapshots leaves the spatial covariance unchanged: each field contributes the same outer product to the sum, whatever its position in the sequence. We therefore obtain the same POD eigenspaces. This tells us what determines the spatial basis: POD selects directions that capture the most variance, and its selection criterion uses no information about which snapshot follows which.
+
+How can two frequencies appear in one POD coefficient? The velocity fluctuations might contain two spatial patterns, $\mathbf a$ and $\mathbf b$, oscillating at distinct frequencies $f_1$ and $f_2$. Projecting the field onto a POD mode $\boldsymbol\phi_j$ gives
+$$
+z_j(t)=\boldsymbol\phi_j^\mathsf T\mathbf x(t)
+=(\boldsymbol\phi_j^\mathsf T\mathbf a)\cos(2\pi f_1t)
+ +(\boldsymbol\phi_j^\mathsf T\mathbf b)\cos(2\pi f_2t).
+$$
+If the mode has a nonzero projection onto both patterns, its coefficient contains both frequencies, even with the snapshots in their original time order. POD can separate frequencies when their patterns align with different POD modes, but maximizing variance alone does not require that alignment.
+
+Dynamic mode decomposition (DMD) uses the time ordering explicitly. It fits a one-step evolution operator and seeks spatial modes that this operator multiplies by a single factor per step [@schmid2010dmd; @tu2014dmd]. The magnitude and phase of that factor give each oscillatory mode a growth rate and a frequency. Here we consider only a single operating point with autonomous dynamics (the current state determines the next state under a fixed evolution law, without an external input). We note that extended variants exist, for example, parametric DMD for predictions across operating points [@huhn2023parametric] and DMD with control (DMDc) for systems with prescribed inputs such as a pitching motion [@proctor2016dmdc].
+
+#### A fit for one time step {#fit-one-time-step}
+
+The snapshot $\mathbf{x}_k\in\mathbb R^M$ contains the field values at $t_k=t_0+k\Delta t$. We use the same state definition and a constant sampling interval throughout. For clarity we use the Euclidean inner product and take the snapshots as given. For a volume-weighted POD, the same derivation can be applied in the scaled coordinates $\mathbf W^{1/2}\mathbf x_k$, followed by the inverse scaling when reconstructing a field.
+
+Our hypothesis is that a single matrix can approximately advance every observed state,
+$$
+\mathbf x_{k+1}\approx\mathbf A\mathbf x_k,\qquad
+\mathbf A\in\mathbb R^{M\times M}.
+$$
+With a million scalar field values, a dense $\mathbf A$ would contain $10^{12}$ entries. For now, we formulate the fit in the full state space to understand its meaning. Later, we show how to use POD to keep the algorithm computationally affordable.
+
+How do we choose $\mathbf A$ from the snapshots? For the first pair, the model takes $\mathbf x_0$ as input and predicts $\mathbf A\mathbf x_0$, and we can compare that prediction with the observed $\mathbf x_1$. A matrix that fits this pair tells us how to advance one particular state. We also want the same matrix to take $\mathbf x_1$ to $\mathbf x_2$, and so on throughout the trajectory.
+
+For transition $k$, the one-step residual is $\mathbf e_k=\mathbf x_{k+1}-\mathbf A\mathbf x_k$. A fixed linear rule may only approximate the observed evolution, for example when the flow dynamics are nonlinear or the measurements contain noise. We therefore ask which matrix gives the smallest total squared discrepancy over the $N$ observed transitions. This defines the **least-squares fit**,
+$$
+\min_{\mathbf A}\sum_{k=0}^{N-1}\|\mathbf x_{k+1}-\mathbf A\mathbf x_k\|_2^2 .
+$$
+
+To write these comparisons as a single matrix operation, we collect the inputs in one matrix and their observed successors in another, keeping each pair in the same column position:
+$$
+\mathbf X=[\mathbf x_0,\mathbf x_1,\ldots,\mathbf x_{N-1}],\qquad
+\mathbf Y=[\mathbf x_1,\mathbf x_2,\ldots,\mathbf x_N].
+$$
+Multiplying $\mathbf X$ by $\mathbf A$ predicts all successors at once. The columns of $\mathbf Y-\mathbf A\mathbf X$ are exactly the residuals $\mathbf e_0,\ldots,\mathbf e_{N-1}$. The squared Frobenius norm sums their squared lengths, so the same fitting problem becomes
+$$
+\min_{\mathbf A}\|\mathbf Y-\mathbf A\mathbf X\|_F^2 .
+$$
+The minimum-norm solution is $\mathbf A_\star=\mathbf Y\mathbf X^{+}$, where the superscript $+$ denotes the Moore–Penrose pseudoinverse. An unrestricted operator can even fit every training pair exactly when the input columns are linearly independent. Its action on new states is a separate prediction question.
+
+::: {.callout-note collapse="true"}
+## Additional reading — deriving the pseudoinverse solution
+
+For any residual matrix $\mathbf R$, its squared Frobenius norm satisfies
+$$
+\|\mathbf R\|_F^2=\sum_j\sigma_j(\mathbf R)^2
+=\operatorname{tr}(\mathbf R\mathbf R^\mathsf T).
+$$
+The trace form lets us minimize the error without differentiating individual singular values. With $\mathbf R=\mathbf Y-\mathbf A\mathbf X$, a change $\mathrm d\mathbf A$ produces $\mathrm d\mathbf R=-\mathrm d\mathbf A\,\mathbf X$. The change in the squared norm is therefore
+$$
+\mathrm d\|\mathbf R\|_F^2
+=2\operatorname{tr}(\mathbf R^\mathsf T\,\mathrm d\mathbf R)
+=-2\operatorname{tr}\!\left[(\mathbf R\mathbf X^\mathsf T)^\mathsf T\,\mathrm d\mathbf A\right].
+$$
+At a minimum this derivative vanishes for every $\mathrm d\mathbf A$, giving the **normal equations** $\mathbf R\mathbf X^\mathsf T=\mathbf 0$. The objective is a convex quadratic, so this condition is sufficient as well.
+
+The compact SVD $\mathbf X=\mathbf U\boldsymbol\Sigma\mathbf V^\mathsf T$ now simplifies the normal equations:
+$$
+(\mathbf Y-\mathbf A\mathbf X)\mathbf V\boldsymbol\Sigma\mathbf U^\mathsf T=\mathbf 0
+\quad\Longrightarrow\quad
+(\mathbf Y-\mathbf A\mathbf X)\mathbf V=\mathbf 0
+\quad\Longrightarrow\quad
+\mathbf A\mathbf U=\mathbf Y\mathbf V\boldsymbol\Sigma^{-1}.
+$$
+The first implication follows by multiplying on the right by $\mathbf U\boldsymbol\Sigma^{-1}$, and the second uses $\mathbf X\mathbf V=\mathbf U\boldsymbol\Sigma$. The fit thus specifies the action of $\mathbf A$ on the columns of $\mathbf U$. Choosing zero action on their orthogonal complement gives the minimum-norm solution
+$$
+\boxed{\mathbf A_\star
+=\mathbf Y\underbrace{\mathbf V\boldsymbol\Sigma^{-1}\mathbf U^\mathsf T}_{\mathbf X^+}
+=\mathbf Y\mathbf X^+.}
+$$
+:::
+
+#### The linear predictor in POD coordinates {#fit-the-linear-predictor-in-pod-coordinates}
+
+What can $N$ input snapshots tell us about a flow with $M$ state entries? In fluid mechanics, $N$ is often much smaller than $M$. The input matrix $\mathbf X\in\mathbb R^{M\times N}$ then spans a subspace of dimension $d=\operatorname{rank}(\mathbf X)\leq N$. With all $d$ POD coordinates we can represent every observed input snapshot exactly. The pairs $(\mathbf X,\mathbf Y)$ constrain a one-step linear fit on this input subspace. Its action on a direction that never occurs in the inputs is undetermined.
+
+The animation illustrates the distinction between the number of measurements and the number of coordinates we need. The orange marker follows a circle in a tilted plane through the origin. Viewed from the laboratory axes, all three state entries vary. Yet $x_3=x_1$ throughout the motion. One choice of orthonormal directions in the plane is
+$$
+\mathbf u_1=\tfrac{1}{\sqrt{2}}(1,0,1)^\mathsf T,\qquad
+\mathbf u_2=(0,1,0)^\mathsf T.
+$$
+At phase $\theta$, the state is $\mathbf x=\mathbf u_1\cos\theta+\mathbf u_2\sin\theta$. The right panel shows the same state in coordinates $\mathbf z=(\cos\theta,\sin\theta)^\mathsf T$. Two snapshots at noncollinear positions already span the plane. POD recovers that plane, although its choice of axes within the plane can differ. The circle itself is a one-dimensional trajectory parametrized by phase; two is the dimension of the **linear subspace** containing it.
+
+<video class="light-content" controls loop muted playsinline preload="metadata" width="100%" poster="media/rom-plane-light.png" aria-label="A moving point on a tilted circle in three dimensions and the same point in two plane coordinates"><source src="media/rom-plane-light.mp4" type="video/mp4"></video>
+<video class="dark-content" controls loop muted playsinline preload="metadata" width="100%" poster="media/rom-plane-dark.png" aria-label="A moving point on a tilted circle in three dimensions and the same point in two plane coordinates"><source src="media/rom-plane-dark.mp4" type="video/mp4"></video>
+
+If the phase advances by a fixed angle $\delta$ each step, the entire evolution in the plane is a two-dimensional rotation,
+$$
+\mathbf z_{k+1}=
+\begin{bmatrix}\cos\delta&-\sin\delta\\ \sin\delta&\cos\delta\end{bmatrix}\mathbf z_k .
+$$
+Here we know from the dynamics that every successor stays in the plane. For measured flow fields, the rank bound alone only describes the inputs we collected. An exact reduced linear rollout also requires a linear update on the retained coordinates and successors that remain in their span. If we keep fewer than $d$ modes, we additionally approximate the observed inputs themselves.
+
+We compute the economy SVD of $\mathbf X$ and retain $r$ directions with positive singular values. The retained factors are $\mathbf U_r$, $\boldsymbol\Sigma_r$, and $\mathbf V_r$. The reduced input matrix $\mathbf Z_X$ and successor matrix $\mathbf Z_Y$ contain the coordinates of the columns of $\mathbf X$ and $\mathbf Y$ in that same basis,
+$$
+\mathbf Z_X=\mathbf U_r^\mathsf T\mathbf X=\boldsymbol\Sigma_r\mathbf V_r^\mathsf T,
+\qquad
+\mathbf Z_Y=\mathbf U_r^\mathsf T\mathbf Y .
+$$
+Each column now has $r$ POD coefficients. Fitting their successors by least squares gives the linear predictor $F(\mathbf z)=\widetilde{\mathbf A}\mathbf z$ introduced earlier:
+$$
+\widetilde{\mathbf A}
+=\arg\min_{\mathbf B\in\mathbb R^{r\times r}}\|\mathbf Z_Y-\mathbf B\mathbf Z_X\|_F^2
+=\mathbf Z_Y\mathbf Z_X^{+}
+=\mathbf U_r^\mathsf T\mathbf Y\mathbf V_r\boldsymbol\Sigma_r^{-1}.
+$$
+Only the $r\times r$ matrix advances the model. Its off-diagonal entries allow the current coefficient of one POD mode to influence the next coefficient of another.
+
+#### When does the reduced space capture the dynamics?
+
+The first $r$ POD modes give an orthonormal basis for $\mathcal S_r=\operatorname{span}(\mathbf U_r)$. Among all $r$-dimensional subspaces, this one minimizes the sum of squared projection errors of the input snapshots. That optimality describes the fields we have seen. Forecasting asks a further question: **where does one time step take a field in this subspace?**
+
+For a full linear evolution operator $\mathbf A$, the subspace is *invariant* if $\mathbf A\mathcal S_r\subseteq\mathcal S_r$. It suffices to check the basis vectors. If each evolved column of $\mathbf U_r$ is a linear combination of those same columns, then
+$$
+\mathbf A\mathbf U_r=\mathbf U_r\widetilde{\mathbf A},
+\qquad \widetilde{\mathbf A}=\mathbf U_r^\mathsf T\mathbf A\mathbf U_r.
+$$
+The first identity means that evolving a state and evolving its coordinates give the same answer after decoding. The second follows by multiplying on the left by $\mathbf U_r^\mathsf T$. For data generated by this linear rule, $\mathbf Y=\mathbf A\mathbf X$, the projected operator in the second identity is exactly the least-squares matrix fitted above. With measured data we can inspect $(\mathbf I-\mathbf U_r\mathbf U_r^\mathsf T)\mathbf Y$ to see how much of the observed successor fields lies outside the retained space.
+
+Under invariance, $\widetilde{\mathbf A}$ is **similar to the restriction of $\mathbf A$ to $\mathcal S_r$**. They describe the same map in different coordinates. Indeed, if $\widetilde{\mathbf A}\widetilde{\boldsymbol{\phi}}_j=\lambda_j\widetilde{\boldsymbol{\phi}}_j$, then
+$$
+\mathbf A(\mathbf U_r\widetilde{\boldsymbol{\phi}}_j)
+=\mathbf U_r\widetilde{\mathbf A}\widetilde{\boldsymbol{\phi}}_j
+=\lambda_j(\mathbf U_r\widetilde{\boldsymbol{\phi}}_j).
+$$
+Every reduced eigenpair thus gives a full-space eigenpair. The full operator can have additional nonzero eigenvalues associated with dynamics outside the sampled subspace. A stronger condition, $\operatorname{range}(\mathbf A)\subseteq\mathcal S_r$, ensures that all its nonzero eigenvalues are represented. In practice, truncation generally makes invariance approximate, so the lifted modes describe the projected model.
+
+#### From one step to a rollout
+
+The initial field has reduced coordinates $\mathbf z_0=\mathbf U_r^\mathsf T\mathbf x_0$. The first prediction is $\hat{\mathbf z}_1=\widetilde{\mathbf A}\mathbf z_0$. The first prediction supplies the input for the second step, giving $\hat{\mathbf z}_2=\widetilde{\mathbf A}\hat{\mathbf z}_1=\widetilde{\mathbf A}^{\,2}\mathbf z_0$. After $n$ steps,
+$$
+\hat{\mathbf z}_n=\widetilde{\mathbf A}^{\,n}\mathbf z_0,\qquad
+\hat{\mathbf x}_n=\mathbf U_r\widetilde{\mathbf A}^{\,n}\mathbf z_0 .
+$$
+
+#### What do the eigenvalues tell us about the dynamics? {#read-the-dynamics-from-the-eigenvalues}
+
+How does a wake oscillation appear in this model? We look for a reduced direction $\widetilde{\boldsymbol{\phi}}_j$ for which one step simply multiplies the direction by $\lambda_j$, so $\widetilde{\mathbf A}\widetilde{\boldsymbol{\phi}}_j=\lambda_j\widetilde{\boldsymbol{\phi}}_j$. If the reduced operator has a complete eigenbasis, we collect these directions in $\widetilde{\boldsymbol{\Phi}}$ and their eigenvalues in $\boldsymbol\Lambda$. Then
+$$
+\widetilde{\mathbf A}=\widetilde{\boldsymbol{\Phi}}\boldsymbol\Lambda\widetilde{\boldsymbol{\Phi}}^{-1},
+\qquad
+\widetilde{\mathbf A}^{\,n}=\widetilde{\boldsymbol{\Phi}}\boldsymbol\Lambda^{\,n}\widetilde{\boldsymbol{\Phi}}^{-1}.
+$$
+The adjacent factors $\widetilde{\boldsymbol{\Phi}}^{-1}\widetilde{\boldsymbol{\Phi}}$ cancel at every step. The projected DMD modes form the columns of $\boldsymbol{\Phi}=\mathbf U_r\widetilde{\boldsymbol{\Phi}}$. Each $\widetilde{\boldsymbol{\phi}}_j$ is a vector of $r$ coefficients. Its lift $\boldsymbol{\phi}_j=\mathbf U_r\widetilde{\boldsymbol{\phi}}_j=\sum_{\ell=1}^r\mathbf u_\ell \widetilde{\phi}_{\ell j}$ is a **spatial DMD mode** on the CFD mesh. The columns $\mathbf u_\ell$ are the orthonormal POD modes. The DMD modes combine those columns according to the fitted dynamics and can be mutually nonorthogonal. 
+The entries $b_j$ of $\mathbf b=\widetilde{\boldsymbol{\Phi}}^{-1}\mathbf z_0$ are usually called the **DMD amplitudes**. They are the coordinates of the initial condition in the DMD eigenbasis: $\mathbf z_0=\widetilde{\boldsymbol{\Phi}}\mathbf b$. At the initial time, the reconstructed field is therefore $\hat{\mathbf x}_0=\boldsymbol{\Phi}\mathbf b$. After $n$ steps, each initial amplitude has been multiplied by $\lambda_j^n$, giving
+$$
+\hat{\mathbf x}_n=\boldsymbol{\Phi}\boldsymbol\Lambda^{\,n}\mathbf b
+=\sum_{j=1}^{r}\boldsymbol{\phi}_j\,b_j\,\lambda_j^{\,n}.
+$$
+Plotting the eigenvalues of the discrete operator $\widetilde{\mathbf A}$ in the complex plane lets us see which modes grow and which decay. Each eigenvalue $\lambda_j$ appears as a point with horizontal coordinate $\operatorname{Re}(\lambda_j)$ and vertical coordinate $\operatorname{Im}(\lambda_j)$. Its distance from the origin is $|\lambda_j|$. The **unit circle** joins all points at distance one from the origin.
+
+To see why this distance matters, we follow the coefficient of mode $j$. It starts at $b_j$ and is multiplied by $\lambda_j$ at each step. For a nonzero eigenvalue with angle $\theta_j=\arg(\lambda_j)$, the polar form gives
+$$
+b_j\lambda_j^n
+=b_j\left(|\lambda_j| e^{\mathrm i\theta_j}\right)^n
+=b_j\,|\lambda_j|^n e^{\mathrm i n\theta_j}.
+$$
+The rotation factor has magnitude one, so after $n$ steps the coefficient has magnitude $|b_j|\,|\lambda_j|^n$. Starting with a nonzero amplitude, we obtain the sequence
+$$
+|b_j|,\quad |b_j||\lambda_j|,\quad |b_j||\lambda_j|^2,\quad |b_j||\lambda_j|^3,\quad\ldots
+$$
+Inside the unit circle, $0<|\lambda_j|<1$, so each step retains only a fraction of the preceding magnitude. For example, with $|\lambda_j|=0.85$ the multipliers are $1,\ 0.85,\ 0.7225,\ldots$ and approach zero. Outside the circle, $|\lambda_j|>1$, so each step produces a larger magnitude. With $|\lambda_j|=1.1$ the multipliers are $1,\ 1.1,\ 1.21,\ldots$ and keep growing. On the circle, $|\lambda_j|=1$ and every power equals one. The coefficient can still rotate while its magnitude stays constant. At the origin, $\lambda_j=0$ eliminates the modal contribution after one step.
+
+**Growth rate.** How quickly does this change take place in physical time? Since $n$ steps span $t_n-t_0=n\Delta t$, the same magnitude factor can be written as
+$$
+|\lambda_j|^n=\exp(n\ln|\lambda_j|)
+=\exp\!\left(\frac{\ln|\lambda_j|}{\Delta t}(t_n-t_0)\right).
+$$
+Comparing this expression with $\exp(\gamma_j(t_n-t_0))$ gives $\gamma_j=\ln|\lambda_j|/\Delta t$. The logarithm converts the multiplicative change per step into an additive change in log magnitude. The sign of $\gamma_j$ records the behavior we saw in the powers of the radius: $\ln|\lambda_j|$ is negative inside the circle for $|\lambda_j|>0$, zero on it, and positive outside. If time is measured in seconds, $\gamma_j$ has units of $\mathrm{s}^{-1}$.
+
+**Frequency.** Each multiplication rotates the coefficient by $\theta_j$ radians. Over $n$ steps the accumulated phase change is $n\theta_j$, equivalent to $n\theta_j/(2\pi)$ cycles. Dividing by elapsed time gives the signed frequency in cycles per unit time,
+$$
+f_j=\frac{n\theta_j/(2\pi)}{n\Delta t}
+=\frac{\theta_j}{2\pi\Delta t}.
+$$
+For example, the angle $\pi/4$ in the sketch below gives one eighth of a cycle per step. One cycle therefore takes $8\Delta t$, and its frequency is $1/(8\Delta t)$. Angles differing by $2\pi$ give the same one-step rotation. Choosing the principal angle $\theta_j\in(-\pi,\pi]$ selects a signed frequency in the Nyquist interval.
+
+Combining the magnitude and phase factors gives $\lambda_j^n=e^{\gamma_j(t_n-t_0)}e^{\mathrm i2\pi f_j(t_n-t_0)}$ at the sampling times. For a real flow field, an oscillatory mode and its complex conjugate combine into a real oscillation. In the wake example, this pair describes the spatial phase of shedding and advances it by a fixed angle per snapshot. This is the sense in which DMD assigns a frequency and a growth rate to a spatial mode.
+
+![Three example eigenvalues at the same angle and different radii alongside the real parts of their discrete modal factors.](media/rom-dmd-spectrum-light.svg){.light-content width=100%}
+![Three example eigenvalues at the same angle and different radii alongside the real parts of their discrete modal factors.](media/rom-dmd-spectrum-dark.svg){.dark-content width=100%}
+
+In this illustrative sketch all three eigenvalues have angle $\theta=\pi/4$. Each completes one cycle in eight samples. Their distances from the origin determine what happens during that cycle: after eight steps the amplitude is multiplied by $0.85^8$, $1$, or $1.1^8$. On the unit circle the amplitude is constant even as the real part oscillates. The three points have different imaginary parts despite having the same frequency. For a **discrete** eigenvalue the phase increment is its angle, $\theta=\operatorname{atan2}(\operatorname{Im}(\lambda),\operatorname{Re}(\lambda))$.
+
+In the next sketch, all three eigenvalues lie on the unit circle, so only their angles differ. At $\theta=\pi/8$, a full turn takes $2\pi/(\pi/8)=16$ sampling intervals. At $\pi/4$ it takes eight, and at $\pi/2$ it takes four. Over the same 16 intervals, the three modal factors therefore complete one, two, and four cycles, each with unit amplitude. In the frequency notation of the coherent-structures lecture, $f=\theta/(2\pi\Delta t)$ in cycles per second when $\Delta t$ is measured in seconds.
+
+![Three unit-circle eigenvalues at angles of pi over eight, pi over four, and pi over two give one, two, and four cycles over sixteen sampling intervals.](media/rom-dmd-frequency-light.svg){.light-content width=100%}
+![Three unit-circle eigenvalues at angles of pi over eight, pi over four, and pi over two give one, two, and four cycles over sixteen sampling intervals.](media/rom-dmd-frequency-dark.svg){.dark-content width=100%}
+
+DMD gives us an efficient, interpretable ROM because one small eigenproblem supplies both the forecast and its interpretation. Once the modes are known, advancing each modal amplitude requires only a scalar multiplier. The spatial mode shows *where* the flow varies, while its eigenvalue tells us *how rapidly* that pattern oscillates, grows, or decays over the fitted time window.
+
+#### Example — transonic shock buffet {#transonic-shock-buffet}
+
+At a fixed angle of attack of $3.5^\circ$, the flow over the OAT15A airfoil is unsteady. The recording shows the two in-plane velocity components at $M_\infty=0.73$ and $Re_c=3\times10^6$. The axes use the chord $c=1\,\mathrm{m}$ and time is measured in convective units, $t^*=tU_\infty/c$, with $U_\infty=242.17\,\mathrm{m/s}$. The motion of the shock is particularly visible on the upper surface.
+
+<video class="light-content" controls loop muted playsinline preload="metadata" width="100%" poster="media/oat-dmd-airfoil-record-light.png" aria-label="Recorded streamwise and transverse velocities side by side"><source src="media/oat-dmd-airfoil-record-light.mp4" type="video/mp4"></video>
+<video class="dark-content" controls loop muted playsinline preload="metadata" width="100%" poster="media/oat-dmd-airfoil-record-dark.png" aria-label="Recorded streamwise and transverse velocities side by side"><source src="media/oat-dmd-airfoil-record-dark.mp4" type="video/mp4"></video>
+
+Which oscillations account for this motion? The [code lab](reduced_order_modeling_code.py#airfoil-dmd) stacks the two velocity components, weights the inner product by cell volume, subtracts the training mean and fits a rank-12 DMD on the first 153 snapshots. Each conjugate pair describes one oscillation. The middle panel shows the amplitude of its positive-frequency member at the first training instant against $St=fc/U_\infty$. The right panel shows the growth rate per convective time, $\gamma^*=\gamma c/U_\infty$.
+
+![Discrete eigenvalues, positive-frequency modal amplitudes and growth rates of the training fit.](media/oat-dmd-strouhal-spectrum-light.png){.light-content width=100%}
+![Discrete eigenvalues, positive-frequency modal amplitudes and growth rates of the training fit.](media/oat-dmd-strouhal-spectrum-dark.png){.dark-content width=100%}
+
+The largest oscillatory amplitude occurs at $St=0.0606$, or about one cycle every $16.5$ convective time units. The next two peaks, at $0.1213$ and $0.1832$, lie near its second and third harmonics. All three fitted oscillations decay, with the fundamental closest to neutral growth ($\gamma^*\approx-0.00054$).
+
+![Real parts of the three leading oscillatory modes, showing both in-plane components.](media/oat-dmd-airfoil-modes-strouhal-components-light.png){.light-content width=100%}
+![Real parts of the three leading oscillatory modes, showing both in-plane components.](media/oat-dmd-airfoil-modes-strouhal-components-dark.png){.dark-content width=100%}
+
+Each column shows the real part of one phase-aligned mode. Reading down a column shows where the same oscillation appears in streamwise and transverse velocity. Each panel has its own symmetric color limits so that weaker transverse structures remain visible. The color bars give the component scales, while the spectrum gives the initial modal amplitudes.
+
+### Nonlinear models for temporal evolution
+
+A common nonlinear ROM combines an autoencoder with an autoregressive model for the time evolution. The encoder compresses each flow snapshot into latent coordinates, $\mathbf z_k=E(\mathbf x_k)$, and the decoder learns to reconstruct the field, $D(\mathbf z_k)\approx\mathbf x_k$. The spatial layers reflect how the flow was sampled. For image-like data, such as velocity maps from particle image velocimetry or pressure-sensitive paint images, convolutional layers apply the same filters to local pixel neighborhoods. @hasegawa2020cnnlstm used a convolutional autoencoder for snapshots of a cylinder wake. On an unstructured CFD mesh, a graph autoencoder can instead exchange information between neighboring mesh nodes along edges [@pichi2024graph].
+
+To forecast the flow, a regression model predicts the next latent state from the current one or a short history. A feedforward neural network can use a fixed window of past coordinates, a long short-term memory (LSTM) network carries information between steps, and a transformer can learn which earlier states matter for the next prediction. Feeding each prediction back into the model produces a rollout, and the decoder maps each predicted state back to the flow field. These models can improve forecast accuracy when the dynamics are nonlinear. Their latent coordinates, however, generally lack the direct frequency and growth-rate interpretation of a DMD mode.
 
 ## References
 

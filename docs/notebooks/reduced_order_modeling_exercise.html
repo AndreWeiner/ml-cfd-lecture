@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>Predicting airfoil flow across angle of attack and Reynolds number – Machine Learning in Fluid Mechanics</title>
+<title>Reduced-order modeling of airfoil flow – Machine Learning in Fluid Mechanics</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -586,17 +586,16 @@ window.Quarto = {
    
   <ul>
   <li><a href="#learning-objectives" id="toc-learning-objectives" class="nav-link active" data-scroll-target="#learning-objectives">Learning objectives</a></li>
+  <li><a href="#part-i-pod-with-interpolation" id="toc-part-i-pod-with-interpolation" class="nav-link" data-scroll-target="#part-i-pod-with-interpolation">Part I — POD with interpolation</a>
+  <ul class="collapse">
   <li><a href="#files-and-preparation" id="toc-files-and-preparation" class="nav-link" data-scroll-target="#files-and-preparation">Files and preparation</a></li>
-  <li><a href="#part-1-theory" id="toc-part-1-theory" class="nav-link" data-scroll-target="#part-1-theory">Part 1 — Theory</a>
-  <ul class="collapse">
-  <li><a href="#task-1-design-the-parameter-study" id="toc-task-1-design-the-parameter-study" class="nav-link" data-scroll-target="#task-1-design-the-parameter-study">Task 1 — Design the parameter study</a></li>
-  <li><a href="#task-2-decide-what-one-snapshot-represents" id="toc-task-2-decide-what-one-snapshot-represents" class="nav-link" data-scroll-target="#task-2-decide-what-one-snapshot-represents">Task 2 — Decide what one snapshot represents</a></li>
+  <li><a href="#theory" id="toc-theory" class="nav-link" data-scroll-target="#theory">Theory</a></li>
+  <li><a href="#practical-project" id="toc-practical-project" class="nav-link" data-scroll-target="#practical-project">Practical project</a></li>
   </ul></li>
-  <li><a href="#part-2-practical-project" id="toc-part-2-practical-project" class="nav-link" data-scroll-target="#part-2-practical-project">Part 2 — Practical project</a>
+  <li><a href="#part-ii-dmd-of-transonic-shock-buffet" id="toc-part-ii-dmd-of-transonic-shock-buffet" class="nav-link" data-scroll-target="#part-ii-dmd-of-transonic-shock-buffet">Part II — DMD of transonic shock buffet</a>
   <ul class="collapse">
-  <li><a href="#task-3-extend-the-openfoam-case-generator" id="toc-task-3-extend-the-openfoam-case-generator" class="nav-link" data-scroll-target="#task-3-extend-the-openfoam-case-generator">Task 3 — Extend the OpenFOAM case generator</a></li>
-  <li><a href="#task-4-interpolate-in-the-parameter-plane" id="toc-task-4-interpolate-in-the-parameter-plane" class="nav-link" data-scroll-target="#task-4-interpolate-in-the-parameter-plane">Task 4 — Interpolate in the parameter plane</a></li>
-  <li><a href="#task-5-does-the-reynolds-number-input-improve-the-prediction" id="toc-task-5-does-the-reynolds-number-input-improve-the-prediction" class="nav-link" data-scroll-target="#task-5-does-the-reynolds-number-input-improve-the-prediction">Task 5 — Does the Reynolds-number input improve the prediction?</a></li>
+  <li><a href="#theory-1" id="toc-theory-1" class="nav-link" data-scroll-target="#theory-1">Theory</a></li>
+  <li><a href="#practical-project-1" id="toc-practical-project-1" class="nav-link" data-scroll-target="#practical-project-1">Practical project</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -607,8 +606,8 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../notebooks/lecture_00.html">Lectures and exercises</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling.html">Reduced-order modeling</a></li><li class="breadcrumb-item"><a href="../notebooks/reduced_order_modeling_exercise.html">Practice</a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title">Predicting airfoil flow across angle of attack and Reynolds number</h1>
-<p class="subtitle lead">Exercise — two-parameter POD with interpolation</p>
+<h1 class="title">Reduced-order modeling of airfoil flow</h1>
+<p class="subtitle lead">Exercise — POD with interpolation and dynamic mode decomposition</p>
 </div>
 
 
@@ -628,30 +627,33 @@ window.Quarto = {
 <p>This work is licensed under a <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International License</a>.</p>
 <section id="learning-objectives" class="level2">
 <h2 class="anchored" data-anchor-id="learning-objectives">Learning objectives</h2>
-<p>The <a href="../notebooks/reduced_order_modeling.html#pod-with-interpolation">lecture</a> predicted a steady airfoil flow at a new angle of attack. What if the angle is familiar but the Reynolds number changes? In this exercise we extend the same model to both inputs. By the end we should be able to design a two-parameter CFD sample, fit a shared POD basis, and test whether the second input improves predictions of velocity and pressure.</p>
+<p>The <a href="../notebooks/reduced_order_modeling.html#pod-with-interpolation">lecture</a> predicted a steady airfoil flow at a new angle of attack. What if the angle is familiar but the Reynolds number changes? In Part I we extend the same model to both inputs. By the end we should be able to design a two-parameter CFD sample, fit a shared POD basis, and test whether the second input improves predictions of velocity and pressure.</p>
+<p>Part II revisits transonic shock buffet. We will fit DMD in a compressible perturbation-energy norm and assess how the choice of state and norm affects the spectrum, modes and velocity forecast.</p>
 </section>
-<section id="files-and-preparation" class="level2">
-<h2 class="anchored" data-anchor-id="files-and-preparation">Files and preparation</h2>
-<p>Start from a working copy of the <a href="../notebooks/reduced_order_modeling_code.html">code companion</a>. It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its original five-degree example first.</p>
+<section id="part-i-pod-with-interpolation" class="level2">
+<h2 class="anchored" data-anchor-id="part-i-pod-with-interpolation">Part I — POD with interpolation</h2>
+<section id="files-and-preparation" class="level3">
+<h3 class="anchored" data-anchor-id="files-and-preparation">Files and preparation</h3>
+<p>Start from a working copy of the <a href="../notebooks/reduced_order_modeling_code.html">code companion</a>. It contains the OpenFOAM v2606 case preparation, mesh-based chord measurement, snapshot reader, weighted POD, and plotting code. Run its Part I cells through the original five-degree example first.</p>
 <p>Follow <a href="../notebooks/system_setup.html">Setting up your system</a>, Step 4 and Step 8, Route A, to prepare the course Python environment and pull the OpenFOAM image into the repository root. From that root, run:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> ml-cfd/bin/activate</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> setup-env</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> notebooks</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">PODI_RENDERER</span><span class="op">=</span>mathtext  <span class="co"># Use Matplotlib’s built-in math renderer.</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> reduced_order_modeling_code.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> jupyter lab</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>For interactive work, start <code>python -m jupyter lab</code> from the same activated shell and select the course Python interpreter. Keep the companion’s <code>run(case, ...)</code> helper when adding viscosity settings so that <code>foamDictionary</code>, <code>simpleFoam</code>, and postprocessing all use the same container.</p>
 <p><a href="../notebooks/reduced_order_modeling_exercise.py" class="btn btn-outline-primary btn-sm" download="reduced_order_modeling_exercise.py">Download exercise source</a></p>
 </section>
-<section id="part-1-theory" class="level2">
-<h2 class="anchored" data-anchor-id="part-1-theory">Part 1 — Theory</h2>
-<section id="task-1-design-the-parameter-study" class="level3">
-<h3 class="anchored" data-anchor-id="task-1-design-the-parameter-study">Task 1 — Design the parameter study</h3>
+<section id="theory" class="level3">
+<h3 class="anchored" data-anchor-id="theory">Theory</h3>
+<section id="task-1-design-the-parameter-study" class="level4">
+<h4 class="anchored" data-anchor-id="task-1-design-the-parameter-study">Task 1 — Design the parameter study</h4>
 <ol type="1">
 <li>Starting with <span class="math inline">\(Re_c=U_\infty c/\nu\)</span>, derive the viscosity needed for a prescribed <span class="math inline">\(Re_c\)</span> at fixed mesh and freestream speed. Use the companion’s measured chord, <span class="math inline">\(U_\infty=26\,\mathrm{m/s}\)</span>, and the tutorial viscosity <span class="math inline">\(\nu_0=10^{-5}\,\mathrm{m^2/s}\)</span> to calculate the reference <span class="math inline">\(Re_0\)</span>. What happens to the viscosity if we halve <span class="math inline">\(Re_c\)</span>?</li>
 <li>Use <span class="math inline">\(s=Re_c/Re_0\)</span> as the second coordinate. Sketch the training grid and the two test points from the starter cell below. Which test point isolates interpolation in Reynolds number? Which requires interpolation in both coordinates?</li>
 <li>Predict where a change in viscosity might be easiest to see. Why could a difference close to the airfoil be difficult to detect in a volume-weighted error over the whole domain?</li>
 </ol>
-<div id="15927225" class="cell" data-execution_count="1">
+<div id="fdac12c9" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> product</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
@@ -662,31 +664,31 @@ window.Quarto = {
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="task-2-decide-what-one-snapshot-represents" class="level3">
-<h3 class="anchored" data-anchor-id="task-2-decide-what-one-snapshot-represents">Task 2 — Decide what one snapshot represents</h3>
+<section id="task-2-decide-what-one-snapshot-represents" class="level4">
+<h4 class="anchored" data-anchor-id="task-2-decide-what-one-snapshot-represents">Task 2 — Decide what one snapshot represents</h4>
 <p>Write the discrete state vector for one parameter pair, using the lecture’s ordering of <span class="math inline">\(u_x/U_\infty\)</span>, <span class="math inline">\(u_y/U_\infty\)</span>, and <span class="math inline">\(p/U_\infty^2\)</span>. Give the dimensions of the training matrix <span class="math inline">\(\mathbf{X}\)</span> for this grid. Explain why the two new test cases must be excluded when computing the training mean, modes, and modal coefficients.</p>
 </section>
 </section>
-<section id="part-2-practical-project" class="level2">
-<h2 class="anchored" data-anchor-id="part-2-practical-project">Part 2 — Practical project</h2>
-<section id="task-3-extend-the-openfoam-case-generator" class="level3">
-<h3 class="anchored" data-anchor-id="task-3-extend-the-openfoam-case-generator">Task 3 — Extend the OpenFOAM case generator</h3>
+<section id="practical-project" class="level3">
+<h3 class="anchored" data-anchor-id="practical-project">Practical project</h3>
+<section id="task-3-extend-the-openfoam-case-generator" class="level4">
+<h4 class="anchored" data-anchor-id="task-3-extend-the-openfoam-case-generator">Task 3 — Extend the OpenFOAM case generator</h4>
 <ol type="1">
 <li>Adapt <code>solve(angle)</code> to accept <code>angle</code> and <code>re_factor</code>. Give each parameter pair its own case directory. In that copy, set <code>nu</code> in <code>constant/transportProperties</code> before calling <code>simpleFoam</code>. Reuse the companion’s mesh and velocity boundary conditions, including its mesh-chord angle correction.</li>
 <li>Use the same ratio of freestream Spalart–Allmaras working viscosity to molecular viscosity as in the reference tutorial. Its initial and freestream <code>nuTilda</code> are <span class="math inline">\(0.14\,\mathrm{m^2/s}\)</span> at <span class="math inline">\(\nu_0\)</span>. Scale them by <span class="math inline">\(\nu/\nu_0\)</span>, keeping the wall value zero. Inspect <code>0/nuTilda</code> after mesh renumbering: the freestream entries on both patches can contain explicit values. Check the written dictionaries for one nonreference case.</li>
 <li>First reproduce the training case <span class="math inline">\((0^\circ,1)\)</span>. Keep its converged snapshot as the first training column and run the remaining 14 parameter pairs. Record angle, target and realized <span class="math inline">\(Re_c\)</span>, viscosity, and the iteration at which the SIMPLE residual criteria were met. Use the final converged field for each pair.</li>
 </ol>
 </section>
-<section id="task-4-interpolate-in-the-parameter-plane" class="level3">
-<h3 class="anchored" data-anchor-id="task-4-interpolate-in-the-parameter-plane">Task 4 — Interpolate in the parameter plane</h3>
+<section id="task-4-interpolate-in-the-parameter-plane" class="level4">
+<h4 class="anchored" data-anchor-id="task-4-interpolate-in-the-parameter-plane">Task 4 — Interpolate in the parameter plane</h4>
 <ol type="1">
 <li>Assemble one training matrix in the order of <code>training_points</code>. Fit a single volume-weighted POD basis and start with two modes so that you can compare with the lecture. Plot the singular values and report the fraction of centered training variation retained.</li>
 <li>For each retained mode, arrange its 15 coefficients on a five-by-three grid, with angle along the first axis. Plot each coefficient against angle, with one curve per Reynolds number. Which mode responds most visibly to a change in <span class="math inline">\(s\)</span>? Compare the actual coefficient scales when interpreting the curves.</li>
 <li>Implement bilinear interpolation on this rectangular grid. For each coefficient, interpolate first between the two enclosing angles on each neighboring Reynolds-number slice, then between the resulting values in <span class="math inline">\(s\)</span>. Verify that querying the training points recovers their stored coefficients. Why can a reconstructed training field still differ from CFD?</li>
 </ol>
 </section>
-<section id="task-5-does-the-reynolds-number-input-improve-the-prediction" class="level3">
-<h3 class="anchored" data-anchor-id="task-5-does-the-reynolds-number-input-improve-the-prediction">Task 5 — Does the Reynolds-number input improve the prediction?</h3>
+<section id="task-5-does-the-reynolds-number-input-improve-the-prediction" class="level4">
+<h4 class="anchored" data-anchor-id="task-5-does-the-reynolds-number-input-improve-the-prediction">Task 5 — Does the Reynolds-number input improve the prediction?</h4>
 <ol type="1">
 <li>Predict both held-out cases with your two-parameter ROM. For comparison, build an angle-only baseline using the same basis and training mean, but interpolate its coefficients using only the <span class="math inline">\(s=1\)</span> slice. This keeps the decoder identical and tests the effect of supplying Reynolds number to the predictor.</li>
 <li>Run independent CFD reference solutions at the two test points. For each field and model, report the volume-weighted relative error using the corresponding CFD component as the denominator. At the second point, show CFD, the two-parameter prediction, and their signed difference for all three dimensionless quantities. Match color limits for CFD and prediction and label the error scale separately.</li>
@@ -696,6 +698,30 @@ window.Quarto = {
 +\|\mathbf{x}_{\mathrm{proj}}-\hat{\mathbf{x}}\|_{\mathbf{W}}^2.
 \]</span></li>
 <li>Which contribution is larger at each test point? Use the joint errors to decide whether to test additional modes or improve coefficient interpolation first. Use the componentwise relative errors and the near-airfoil plots from step 2 to identify which fields and regions are harder to predict.</li>
+</ol>
+</section>
+</section>
+</section>
+<section id="part-ii-dmd-of-transonic-shock-buffet" class="level2">
+<h2 class="anchored" data-anchor-id="part-ii-dmd-of-transonic-shock-buffet">Part II — DMD of transonic shock buffet</h2>
+<section id="theory-1" class="level3">
+<h3 class="anchored" data-anchor-id="theory-1">Theory</h3>
+<p>The <a href="../notebooks/reduced_order_modeling_code.html#airfoil-dmd">code lab</a> fits DMD using two velocity components and weights the two velocity blocks by cell volume in the inner product. For compressible flow, density and temperature fluctuations also carry energy. For a calorically perfect gas we use the following discrete perturbation-energy norm. Primes denote fluctuations about the <strong>local training-time mean</strong>, overbars denote that mean, and <span class="math inline">\(V_i\)</span> is the volume of cell <span class="math inline">\(i\)</span>:</p>
+<p><span class="math display">\[
+\|\mathbf{q}'\|_E^2=\tfrac12\sum_i V_i\left[
+\bar\rho_i\big((u'_{x,i})^2+(u'_{y,i})^2\big)
++\frac{R\bar T_i}{\bar\rho_i}(\rho'_i)^2
++\frac{\bar\rho_i c_v}{\bar T_i}(T'_i)^2\right].
+\]</span></p>
+<p>Here <span class="math inline">\(R=287.7\,\mathrm{J/(kg\,K)}\)</span> and <span class="math inline">\(c_v=R/(1.4-1)\)</span>. For the block order <span class="math inline">\((u_x,u_y,\rho,T)\)</span>, write down the four diagonal blocks of a positive diagonal matrix <span class="math inline">\(\mathbf{D}\)</span> such that <span class="math inline">\(\|\mathbf{D}\mathbf{q}'\|_2^2=\|\mathbf{q}'\|_E^2\)</span>. Why do its entries contain square roots?</p>
+</section>
+<section id="practical-project-1" class="level3">
+<h3 class="anchored" data-anchor-id="practical-project-1">Practical project</h3>
+<ol type="1">
+<li>Run <a href="../notebooks/reduced_order_modeling_code.html#airfoil-dmd">Part II of the code lab</a> in the course environment, following its download instructions. Inside the same loader loop read <code>rho</code> and <code>T</code> alongside <code>U</code>. Use the same cell mask and native velocity components 0 and 2. Concatenate <code>loader.weights_by_zone[z]</code> in <code>loader.zone_names</code> order and apply the mask to obtain the cell volumes. Stack the four fields in the block order above, in SI units.</li>
+<li>Compute the local mean density and temperature from columns before <code>cut</code>. Store the diagonal of <span class="math inline">\(\mathbf{D}\)</span> as a vector <code>d</code>. Check the norm identity on one training fluctuation. Build the energy-scaled snapshots directly from the physical fields in SI units, applying the volume factor only once. Pass the weighted <strong>uncentered</strong> training snapshots <code>d[:, None] * Q[:, :cut]</code> to the companion’s <code>fit_velocity_dmd</code> with the same times and rank 12, leaving <code>weight=None</code> because <code>d</code> already contains the spatial and thermodynamic scaling. Its centering step removes the weighted training mean.</li>
+<li>Repeat the spectrum and mode plots. Compare the leading Strouhal numbers, dimensionless growth rates and amplitudes relative to each fit’s largest oscillatory amplitude. Lift the reduced eigenvectors with the weighted fit’s raw <code>model.svd.U</code>. Divide those lifted modes by <code>d</code> before extracting the two velocity blocks. Phase-align both fits using the same velocity component and reference cell before comparing real parts.</li>
+<li>Start both forecasts at the final training snapshot in their respective coordinates. Divide the weighted forecast by <code>d[:, None]</code> to recover physical fields. Compare the two models using the companion’s velocity error on the same withheld times. Report one spectral or spatial difference and whether the velocity forecast improved. The comparison changes both the included fields and the weighting.</li>
 </ol>
 
 

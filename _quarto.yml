@@ -23,6 +23,10 @@ project:
   - notebooks/reduced_order_modeling_code.py
   - notebooks/reduced_order_modeling_exercise.py
   resources:
+  - notebooks/media/oat-dmd-*.mp4
+  - notebooks/media/oat-dmd-*.png
+  - notebooks/media/rom-plane-*.mp4
+  - notebooks/media/rom-plane-*.png
   - downloads/airFoil2D-v2606.zip
   - notebooks/reduced_order_modeling_exercise.py
   - notebooks/reduced_order_modeling_code.py
