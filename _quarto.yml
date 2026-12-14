@@ -22,7 +22,21 @@ project:
   - notebooks/reduced_order_modeling.qmd
   - notebooks/reduced_order_modeling_code.py
   - notebooks/reduced_order_modeling_exercise.py
+  - notebooks/bayesian_optimization.qmd
+  - notebooks/bayesian_optimization_code.py
+  - notebooks/bayesian_optimization_exercise.py
   resources:
+  - notebooks/media/bo-*.svg
+  - notebooks/media/bo-search-*.mp4
+  - notebooks/cylinder_sequential.csv
+  - notebooks/stationary_lift.csv
+  - notebooks/cylinder_histories.csv
+  - notebooks/cylinder_comparison.csv
+  - notebooks/cylinder_settings.csv
+  - notebooks/cylinder_bo.zip
+  - notebooks/cylinder_trial.py
+  - notebooks/bayesian_optimization_code.py
+  - notebooks/bayesian_optimization_exercise.py
   - notebooks/media/oat-dmd-*.mp4
   - notebooks/media/oat-dmd-*.png
   - notebooks/media/rom-plane-*.mp4
@@ -191,6 +205,15 @@ website:
         - href: notebooks/reduced_order_modeling_code.py
           text: Complementary code
         - href: notebooks/reduced_order_modeling_exercise.py
+          text: Practice
+
+      - section: Bayesian optimization
+        contents:
+        - href: notebooks/bayesian_optimization.qmd
+          text: Lecture
+        - href: notebooks/bayesian_optimization_code.py
+          text: Complementary code
+        - href: notebooks/bayesian_optimization_exercise.py
           text: Practice
 
     - section: Optional material and worked examples

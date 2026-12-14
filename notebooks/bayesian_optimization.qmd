@@ -1,0 +1,623 @@
+---
+title: "Bayesian optimization and exploration"
+bibliography: ../references.bib
+---
+
+## Learning objectives
+
+After this lecture, we should be able to
+
+- Explain how the mean and covariance describe a Gaussian distribution and how an observation changes it.
+- Derive the predictive mean and covariance of a Gaussian process by conditioning a joint Gaussian distribution.
+- Explain how the kernel amplitude and length scales affect predictions and their uncertainty.
+- Compare probability of improvement, expected improvement and confidence bounds when choosing the next evaluation.
+- Formulate a cost for an oscillating cylinder and assess how the best observed setting balances drag, lift and force fluctuations.
+
+## Bayesian optimization in a nutshell
+
+**Bayesian optimization** is a way to find the minimum or maximum of a function when each evaluation is expensive. One evaluation might require a simulation or a laboratory experiment. With a limited budget, how do we decide which input to try next?
+
+We start with a few observations. In this lecture, we use **Gaussian process regression** to predict the function at inputs we have yet to test. The model also tells us how uncertain each prediction is.
+
+An **acquisition function** uses these predictions to score possible next inputs. We can try a promising input or explore a region where we know little. Each new observation updates the model and informs the next choice.
+
+## Gaussian process regression
+
+A Gaussian process describes uncertain function values at many inputs jointly. We begin with one uncertain value. We then consider how an observation at one input changes our predictions at other inputs.
+
+### One Gaussian random variable
+
+We write $X\sim\mathcal N(\mu,\sigma^2)$ when the random variable $X$ follows a normal distribution with mean $\mu$ and variance $\sigma^2$. A lowercase $x$ denotes a possible value. The mean locates the center of the bell curve. The standard deviation $\sigma>0$ sets its width and has the same units as $X$. The probability density is
+
+$$
+p_X(x)=\frac{1}{\sigma\sqrt{2\pi}}
+\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right).
+$$
+
+The area under the curve gives a probability, $\Pr(a\le X\le b)=\int_a^b p_X(x)\,dx$. The total area is one. We obtain the expectation of a function by weighting its values with the density. Choosing the identity and then the squared deviation gives the mean and variance,
+
+$$
+\begin{aligned}
+\mathbb E[g(X)]&=\int_{-\infty}^{\infty}g(x)p_X(x)\,dx,\\
+\mu&=\mathbb E[X]=\int_{-\infty}^{\infty}x p_X(x)\,dx,\\
+\sigma^2&=\operatorname{Var}(X)=\mathbb E[(X-\mu)^2]
+=\int_{-\infty}^{\infty}(x-\mu)^2 p_X(x)\,dx.
+\end{aligned}
+$$
+
+### Credible intervals
+
+After observing data $\mathcal D$, we describe our uncertainty about an unknown quantity $X$ by its **posterior distribution**. A 95% **credible interval** contains $X$ with probability 0.95 given the data and the model.
+
+For a Gaussian posterior with mean $\mu$ and standard deviation $\sigma$, the central 95% credible interval is approximately
+
+$$
+I_{0.95} = [\mu-1.96\sigma,\;\mu+1.96\sigma].
+$$
+
+![Gaussian posterior with the central 95% credible interval shaded in blue.](media/bo-credible-light.svg){.light-content width=100%}
+![Gaussian posterior with the central 95% credible interval shaded in blue.](media/bo-credible-dark.svg){.dark-content width=100%}
+
+The shaded area contains 95% of the posterior probability. Each tail contains 2.5%. The orange dots show 50 draws from this posterior.
+
+### From one variable to many
+
+We collect $D$ random variables in $\mathbf X=(X_1,\ldots,X_D)^\top$. They are jointly Gaussian if every linear combination is Gaussian, allowing constants as a limiting case. Gaussian marginals alone do not guarantee this property. We write
+
+$$
+\mathbf X\sim\mathcal N(\boldsymbol\mu,\boldsymbol\Sigma),\qquad
+\mu_i=\mathbb E[X_i],\qquad
+\boldsymbol\mu=\mathbb E[\mathbf X]=(\mu_1,\ldots,\mu_D)^\top.
+$$
+
+A product of deviations is positive when both variables lie on the same side of their respective means. Averaging this product gives the covariance,
+
+$$
+\Sigma_{ij}=\mathbb E[(X_i-\mu_i)(X_j-\mu_j)],\qquad
+\boldsymbol\Sigma=\mathbb E[(\mathbf X-\boldsymbol\mu)(\mathbf X-\boldsymbol\mu)^\top].
+$$
+
+The diagonal entries are variances. Dividing $\Sigma_{ij}$ by $\sigma_i\sigma_j$ gives the correlation $\rho_{ij}$ for nonzero standard deviations.
+
+### Which person are we less likely to encounter?
+
+In a synthetic population we plot height against weight, each divided by its population mean. A is 20% heavier and 12% taller than average. B is 14% lighter and 3% taller. Which small, equally sized neighbourhood contains less probability?
+
+![Euclidean and Mahalanobis distances over the same synthetic population.](media/bo-population-light.svg){.light-content width=100%}
+![Euclidean and Mahalanobis distances over the same synthetic population.](media/bo-population-dark.svg){.dark-content width=100%}
+
+The red cross marks the mean $(1,1)^\top$. The orange dots are synthetic samples. On the left the circular bands group points by their distance from the mean. The Euclidean distances are 0.233 for A and 0.143 for B. Yet A lies along the long axis of the cloud. B departs from the trend in a direction with little scatter. Our illustrative model uses
+
+$$
+\boldsymbol\Sigma=\begin{pmatrix}0.0100&0.0054\\0.0054&0.0036\end{pmatrix}.
+$$
+
+### Mahalanobis distance
+
+As in PCA, we rotate the centered vector into the orthonormal eigenbasis $\mathbf Q$ of the covariance matrix. For positive eigenvalues $\lambda_i$ we have
+
+$$
+\boldsymbol\Sigma=\mathbf Q\boldsymbol\Lambda\mathbf Q^\top,\qquad
+\mathbf Y=\mathbf Q^\top(\mathbf X-\boldsymbol\mu),\qquad
+\operatorname{Cov}(\mathbf Y)=\mathbf Q^\top\boldsymbol\Sigma\mathbf Q
+=\boldsymbol\Lambda=\operatorname{diag}(\lambda_1,\ldots,\lambda_D).
+$$
+
+Rotation preserves Euclidean distance. To obtain unit variance along each axis we divide each coordinate by its **standard deviation**, $z_i=y_i/\sqrt{\lambda_i}$. In these coordinates equal distances form circles. Mapping the circles back to the original axes gives the elliptical bands on the right. With $\boldsymbol\delta=\mathbf x-\boldsymbol\mu$ the squared distance becomes
+
+$$
+\begin{aligned}
+d_M^2&=\mathbf z^\top\mathbf z=\sum_{i=1}^D\frac{y_i^2}{\lambda_i}
+=\boldsymbol\delta^\top\mathbf Q\boldsymbol\Lambda^{-1}\mathbf Q^\top\boldsymbol\delta\\
+&=\boldsymbol\delta^\top\boldsymbol\Sigma^{-1}\boldsymbol\delta.
+\end{aligned}
+$$
+
+The Mahalanobis distance is $d_M=\sqrt{d_M^2}$. We obtain 2.05 for A and 4.27 for B. **B is less likely** in the sense of lower local density. Both exact points have zero probability. For a nonsingular Gaussian the density decreases with this distance,
+
+$$
+p_{\mathbf X}(\mathbf x)=
+\frac{\exp(-d_M^2/2)}{(2\pi)^{D/2}\sqrt{\det(\boldsymbol\Sigma)}}.
+$$
+
+![Joint Gaussian density for four choices of mean and covariance.](media/bo-shapes-light.svg){.light-content width=100%}
+![Joint Gaussian density for four choices of mean and covariance.](media/bo-shapes-dark.svg){.dark-content width=100%}
+
+All four panels use the same density scale. From left to right, the identity covariance gives circular contours. Increasing the first variance and reducing the second stretches them horizontally. Negative covariance tilts the cloud downwards and positive covariance tilts it upwards. The peak moves with the mean, first to $(1,1.5)$ and then to $(0,-1)$.
+
+### Conditioning as a slice
+
+For the next example the mean is zero, the variances are $\sigma_1^2=1.5$ and $\sigma_2^2=1$, and the covariance is $c=0.5$. What do we learn about $X_2$ if we observe $X_1=t$? A vertical slice of the joint density must be normalized to have unit area,
+
+$$
+p(x_2\mid t)=\frac{p(t,x_2)}{\int_{-\infty}^{\infty}p(t,s)\,ds}.
+$$
+
+Completing the square separates the part that varies with $x_2$,
+
+$$
+d_M^2=\frac{\sigma_2^2t^2-2ct x_2+\sigma_1^2x_2^2}{\sigma_1^2\sigma_2^2-c^2}
+=\frac{t^2}{\sigma_1^2}+\frac{(x_2-ct/\sigma_1^2)^2}{\sigma_2^2-c^2/\sigma_1^2}.
+$$
+
+The first term cancels in the normalization. For a horizontal slice we exchange the indices. The two observations below are **separate experiments**,
+
+$$
+\begin{aligned}
+X_1\mid X_2=0.5 &\sim\mathcal N(0.25,1.25),\\
+X_2\mid X_1=-1.5 &\sim\mathcal N(-0.5,5/6).
+\end{aligned}
+$$
+
+![Horizontal and vertical slices with their normalized conditional densities.](media/bo-slices-light.svg){.light-content width=100%}
+![Horizontal and vertical slices with their normalized conditional densities.](media/bo-slices-dark.svg){.dark-content width=100%}
+
+The dashed blue slice fixes the second variable. The orange dash-dotted slice fixes the first. We can summarize each curve by its mean and central 95% credible interval.
+
+![The same observations and conditional distributions in parallel coordinates.](media/bo-bars2-light.svg){.light-content width=100%}
+![The same observations and conditional distributions in parallel coordinates.](media/bo-bars2-dark.svg){.dark-content width=100%}
+
+The red dot is an exact observation. The other dot marks the conditional mean and the bar extends 1.96 conditional standard deviations in either direction. This view also works in higher dimensions, although the bars alone hide the correlations.
+
+### Conditioning a Gaussian vector
+
+We partition the vector into observed entries $\mathbf X_o$ and entries $\mathbf X_u$ we want to infer,
+
+$$
+\begin{pmatrix}\mathbf X_o\\\mathbf X_u\end{pmatrix}
+\sim\mathcal N\left(
+\begin{pmatrix}\boldsymbol\mu_o\\\boldsymbol\mu_u\end{pmatrix},
+\begin{pmatrix}\boldsymbol\Sigma_{oo}&\boldsymbol\Sigma_{ou}\\
+\boldsymbol\Sigma_{uo}&\boldsymbol\Sigma_{uu}\end{pmatrix}\right).
+$$
+
+How much of the deviation in $\mathbf X_u$ can we explain with the observed deviation? We subtract a linear prediction and choose its matrix so that the residual is uncorrelated with the observations,
+
+$$
+\begin{aligned}
+\mathbf R&=\mathbf X_u-\boldsymbol\mu_u-\mathbf A(\mathbf X_o-\boldsymbol\mu_o),\\
+\operatorname{Cov}(\mathbf R,\mathbf X_o)&=\boldsymbol\Sigma_{uo}-\mathbf A\boldsymbol\Sigma_{oo}=\mathbf 0,\\
+\mathbf A&=\boldsymbol\Sigma_{uo}\boldsymbol\Sigma_{oo}^{-1}.
+\end{aligned}
+$$
+
+Here $\boldsymbol\Sigma_{oo}$ is invertible. The residual and the observations are jointly Gaussian, so zero cross-covariance implies independence. Fixing $\mathbf X_o=\mathbf x_o$ leaves the residual distribution unchanged. Its mean is zero, giving
+
+$$
+\boldsymbol\mu_{u\mid o}=\mathbb E[\mathbf X_u\mid\mathbf X_o=\mathbf x_o]
+=\boldsymbol\mu_u+\mathbf A(\mathbf x_o-\boldsymbol\mu_o).
+$$
+
+Only the residual remains random. Using $\mathbf A\boldsymbol\Sigma_{oo}=\boldsymbol\Sigma_{uo}$ in its covariance gives
+
+$$
+\begin{aligned}
+\boldsymbol\Sigma_{u\mid o}
+&=\operatorname{Cov}(\mathbf R)\\
+&=\boldsymbol\Sigma_{uu}-\mathbf A\boldsymbol\Sigma_{ou}
+-\boldsymbol\Sigma_{uo}\mathbf A^\top+\mathbf A\boldsymbol\Sigma_{oo}\mathbf A^\top\\
+&=\boldsymbol\Sigma_{uu}-\boldsymbol\Sigma_{uo}\boldsymbol\Sigma_{oo}^{-1}\boldsymbol\Sigma_{ou}.
+\end{aligned}
+$$
+
+The posterior is $\mathbf X_u\mid\mathbf X_o=\mathbf x_o\sim\mathcal N(\boldsymbol\mu_{u\mid o},\boldsymbol\Sigma_{u\mid o})$. For fixed prior parameters the observed values affect the mean. The choice of observed entries determines the covariance reduction.
+
+### Five variables and one observation
+
+We start with $\mathbf X\sim\mathcal N(\mathbf 0,\mathbf I_5)$ and observe $X_2=1$ exactly. All four cross-covariances with $X_2$ vanish. The four unknowns therefore retain their joint $\mathcal N(\mathbf 0,\mathbf I_4)$ distribution. Including the known entry for display gives
+
+$$
+\boldsymbol\mu_{\rm post}=(0,1,0,0,0)^\top,\qquad
+\boldsymbol\Sigma_{\rm post}=\operatorname{diag}(1,0,1,1,1).
+$$
+
+![Identical prior marginals and two posterior updates after fixing the second entry to one.](media/bo-bars5-light.svg){.light-content width=100%}
+![Identical prior marginals and two posterior updates after fixing the second entry to one.](media/bo-bars5-dark.svg){.dark-content width=100%}
+
+The insets show the covariance matrices in index order, with the first entry at the top left. Bright yellow indicates unit variance. The second row and column become zero after the observation.
+
+What changes if neighbouring entries tend to take similar values? In the right panel we keep the same prior marginals and use $\Sigma_{ij}=\exp(-(i-j)^2/(2\ell^2))$ with $\ell=1.2$. Since $\Sigma_{22}=1$, conditioning gives
+
+$$
+\mathbb E[X_i\mid X_2=1]=\Sigma_{i2},\qquad
+\operatorname{Var}(X_i\mid X_2=1)=1-\Sigma_{i2}^2.
+$$
+
+For $X_1$ and $X_3$ the mean rises to 0.707 and the variance falls to 0.501. For $X_5$ the mean is only 0.044 and the variance is still 0.998. Observing $-1$ instead would reverse the mean shifts and leave every bar length unchanged.
+
+### From indices to functions
+
+Each entry could represent a function value at one actuator setting. A Gaussian process $f\sim\mathcal{GP}(m,k)$ assigns a joint Gaussian distribution to the values at **every finite collection** of inputs. Its mean function and covariance kernel give
+
+$$
+\mu_i=m(x_i)=\mathbb E[f(x_i)],\qquad
+K_{ij}=k(x_i,x_j)=\operatorname{Cov}(f(x_i),f(x_j)).
+$$
+
+A valid kernel produces a symmetric positive semidefinite matrix for every input set. The squared exponential kernel generalizes our five-variable example,
+
+$$
+k(x,x')=s_f^2\exp\left(-\frac{(x-x')^2}{2\ell^2}\right).
+$$
+
+Here $s_f$ sets the prior amplitude and $\ell$ controls how far information travels.
+
+![Squared exponential covariance for different length scales and amplitudes.](media/bo-kernels-light.svg){.light-content width=100%}
+![Squared exponential covariance for different length scales and amplitudes.](media/bo-kernels-dark.svg){.dark-content width=100%}
+
+The diagonal gives the variance $s_f^2$. Doubling $\ell$ widens the bright band around the diagonal. Halving $s_f$ reduces the peak covariance to one quarter.
+
+![The same posterior evaluated at five and at 200 locations.](media/bo-process-light.svg){.light-content width=100%}
+![The same posterior evaluated at five and at 200 locations.](media/bo-process-dark.svg){.dark-content width=100%}
+
+We return to $\ell=1.2$ and $s_f=1$. The same observation $f(2)=1$ determines both panels. Adding prediction locations fills in the spaces between the five bars without adding data. The blue band connects the pointwise 95% credible intervals.
+
+![Effect of length scale and prior amplitude at 200 prediction locations.](media/bo-sensitivity-light.svg){.light-content width=100%}
+![Effect of length scale and prior amplitude at 200 prediction locations.](media/bo-sensitivity-dark.svg){.dark-content width=100%}
+
+With the same observation, doubling $\ell$ extends its influence farther along the input axis. The posterior mean decays more slowly and the interval stays narrow over a wider region. Comparing the first and third panels, halving $s_f$ halves the posterior standard deviation. The mean is unchanged because the common variance factor cancels in the noise-free conditioning formula.
+
+We evaluate the same block conditioning formulas at training inputs $o$ and test inputs $*$ with observed outputs $\mathbf y$. Independent Gaussian measurement noise of variance $\tau^2$ adds only to the observed block. For the latent function we obtain
+
+$$
+\begin{aligned}
+\mathbf B&=\mathbf K_{*o}(\mathbf K_{oo}+\tau^2\mathbf I)^{-1},\\
+\mathbf m_{\rm post}&=\mathbf m_*+\mathbf B(\mathbf y-\mathbf m_o),\\
+\mathbf K_{\rm post}&=\mathbf K_{**}-\mathbf B\mathbf K_{o*}.
+\end{aligned}
+$$
+
+### Important properties of Gaussian processes
+
+**Gaussian processes are non-parametric probabilistic models.** Non-parametric means that the model complexity can grow with the data. A new observation adds a row and a column to the training covariance matrix, even if the kernel has only two adjustable parameters. Probabilistic means that we obtain a predictive distribution. We can ask both what value we expect and how uncertain that prediction is.
+
+With a Gaussian likelihood and fixed kernel parameters, the predictive mean and covariance have **analytic expressions**. A suitable kernel lets a small number of observations inform many nearby predictions. This data efficiency is particularly useful when each observation requires a flow simulation.
+
+The price is computational. For $N$ training samples, the inverse in the conditioning formula involves a dense $N\times N$ matrix. In practice we factor the matrix and solve linear systems. A fresh Cholesky factorization costs $\mathcal O(N^3)$ operations and storing the matrix requires $\mathcal O(N^2)$ memory.
+
+We can model two sources of uncertainty separately.
+
+- **Epistemic uncertainty** reflects our incomplete knowledge of the underlying function. An informative observation can reduce this uncertainty.
+- **Aleatoric uncertainty** reflects variability between repeated observations at the same input, for example measurement noise. Learning the underlying mean more accurately does not remove this variability from a new measurement.
+
+For independent additive noise, the predictive variance of a new observation is $\operatorname{Var}(Y_*\mid\mathcal D)=\operatorname{Var}(f_*\mid\mathcal D)+\tau^2$. In the following example we treat the simulation output as deterministic. We model only uncertainty about the function. The intervals do not account for discretization error or the finite averaging time.
+
+## Bayesian optimization
+
+**Bayesian optimization** searches for the global minimum of an expensive objective function. When we can afford only a few evaluations, we need to choose each new input carefully. Even a grid with just ten values for each of six parameters requires $10^6$ evaluations.
+
+Our design variables form a vector $\mathbf x$ in a feasible parameter space $\mathcal X\subseteq\mathbb R^d$. For a cost $J$ we seek
+
+$$
+\mathbf x^\star\in\underset{\mathbf x\in\mathcal X}{\operatorname{arg\,min}}\; J(\mathbf x).
+$$
+
+We first evaluate $J$ at a few inputs. A Gaussian process then predicts the cost and its uncertainty at each untested input. An **acquisition function** uses both quantities to select the next input. A low predicted cost makes an input promising. A high uncertainty means that an evaluation could reveal a minimum we have missed. Each new observation updates the model.
+
+The method requires no gradients of $J$. This is useful when derivatives are unavailable or noise makes finite differences unreliable. We can account for observation noise in the Gaussian process and use gradients of the acquisition function to optimize it. Bayesian optimization often works well with roughly ten or fewer continuous parameters. A limited budget gives no guarantee of finding the global minimum.
+
+One application of Bayesian optimization is finding **actuation parameters** for flow control. In the [cylinder case from the exercise](cylinder_bo.zip){download="cylinder_bo.zip"}, we now let the cylinder rotate back and forth about its fixed axis. We can vary the amplitude of the tangential wall speed and the frequency of rotation. Our goal is to reduce mean drag while keeping mean lift close to zero and force fluctuations small.
+
+### Which simulation is worth running next?
+
+Each amplitude and frequency pair requires a transient flow simulation. Testing ten amplitudes at ten frequencies would take 100 simulations. With only a few results, a Gaussian process can already estimate the cost and its uncertainty at untested pairs. Both estimates help us decide where to run the next simulation.
+
+### Oscillatory rotation of a cylinder
+
+The channel has a parabolic inlet profile. The inlet speed peaks at $1.5\,\mathrm{m/s}$. The **mean inlet speed** is $U_{\rm ref}=1\,\mathrm{m/s}$. With diameter $D=0.1\,\mathrm m$ and kinematic viscosity $\nu=10^{-3}\,\mathrm{m^2/s}$ we obtain $Re=U_{\rm ref}D/\nu=100$.
+
+The peak tangential wall speed is $U_{\theta,\max}$. We scale it with the mean inlet speed. We scale the frequency $f$ with the flow time $D/U_{\rm ref}$. This gives the wall speed ratio $A$ and the forcing Strouhal number $St$,
+
+$$
+A=\frac{U_{\theta,\max}}{U_{\rm ref}},\qquad
+St=\frac{fD}{U_{\rm ref}},\qquad
+\mathbf x=(A,St)^\top,\qquad \mathcal X=[0,3.5]\times[0,1.4].
+$$
+
+The peak wall speed ranges from 0 to $3.5\,\mathrm{m/s}$. The forcing frequency ranges from 0 to 14 Hz. With radius $R=D/2$, the wall speed and angular velocity are
+
+$$
+u_\theta(t)=A U_{\rm ref}\sin\left(2\pi St\,\frac{U_{\rm ref}t}{D}\right),
+\qquad \omega(t)=\frac{u_\theta(t)}{R}.
+$$
+
+![Cylinder rotation at the positive and negative peaks of angular velocity.](media/bo-rotation-light.svg){.light-content width=100%}
+![Cylinder rotation at the positive and negative peaks of angular velocity.](media/bo-rotation-dark.svg){.dark-content width=100%}
+
+The sketch shows the inlet region at two instants in a cycle of period $T=1/f$ for $f>0$. The cylinder rotates counterclockwise at $T/4$ and clockwise at $3T/4$. The peak angular speed is $\omega_{\max}=2A U_{\rm ref}/D$. The center stays fixed.
+
+The mesh stays fixed. The built-in OpenFOAM boundary condition `rotatingWallVelocity` reads a sine function for the angular velocity from `0/U`. The dictionary `system/setExprBoundaryFieldsDict` sets the parabolic inlet profile. The case requires no custom boundary condition or compilation.
+
+Both axes correspond to a stationary cylinder. We include this case once at the origin.
+
+### Natural vortex shedding
+
+Even a stationary cylinder produces an oscillating lift force. The vortices shed alternately from the two sides. The time between two successive lift maxima gives one shedding period.
+
+A separate simulation covers 25 seconds without rotation. We use the [lift history](stationary_lift.csv){download="stationary_lift.csv"} from the last ten seconds. The first and last of 27 peaks occur at 15.250 s and 24.676 s. The natural shedding frequency on this mesh is therefore
+
+$$
+f_s=\frac{26}{(24.676-15.250)\,\mathrm{s}}\approx2.758\,\mathrm{Hz},
+\qquad St_s=\frac{f_s D}{U_{\rm ref}}\approx0.276.
+$$
+
+The upper limit of 14 Hz is about 5.1 times the natural shedding frequency. The dashed horizontal line in the parameter plots marks natural shedding.
+
+### Mean forces and fluctuations
+
+The drag coefficient $C_D$ and the lift coefficient $C_L$ vary in time. Large positive and negative lift forces can cancel in the mean. We therefore also measure the peak-to-peak ranges of lift and drag. For $i\in\{D,L\}$, the time mean $\overline{C_i}$ and the peak-to-peak range $\Delta C_i$ over the interval $T=(t_a,t_b]$ are
+
+$$
+\overline{C_i}=\frac{1}{t_b-t_a}\int_{t_a}^{t_b} C_i(t)\,\mathrm dt,
+\qquad
+\Delta C_i=\max_{t\in T} C_i(t)-\min_{t\in T} C_i(t).
+$$
+
+For a sinusoid the range equals twice the amplitude.
+
+### How does rotation affect the forces?
+
+We draw two independent pairs from the search domain. Both $A$ and $St$ are uniformly distributed within their bounds. NumPy generates the two pairs with seed 42. The second draw in the unit square is $(0.85860,0.69737)$. Scaling by the two upper bounds gives $A=3.0051$ and $St=0.9763$. We keep these two examples separate from the optimization. Its Gaussian process has no access to their costs. We run both simulations for 25 seconds, as for the stationary cylinder. The plots and the table use the last five seconds of each run, $20<t\le25\,\mathrm{s}$.
+
+![Lift and drag for the stationary cylinder and two random forcing settings.](media/bo-histories-light.svg){.light-content width=100%}
+![Lift and drag for the stationary cylinder and two random forcing settings.](media/bo-histories-dark.svg){.dark-content width=100%}
+
+The three panels in each row share a vertical scale. The top row shows lift $C_L$ and the bottom row shows drag $C_D$. The dashed lines show the time averages. The table gives the means and peak-to-peak ranges for these [force histories](cylinder_histories.csv){download="cylinder_histories.csv"}.
+
+| Setting | $\overline{C_D}$ | $\overline{C_L}$ | $\Delta C_D$ | $\Delta C_L$ |
+|:--|--:|--:|--:|--:|
+| Stationary | 3.1502 | −0.0295 | 0.0301 | 1.6330 |
+| Sample 1, $A=2.709$, $St=0.6144$ | 3.2281 | 0.0031 | 0.1432 | 1.0714 |
+| Sample 2, $A=3.005$, $St=0.9763$ | 2.8732 | 0.0045 | 0.0986 | 1.2166 |
+
+Both forcing frequencies exceed the natural shedding frequency. Mean drag increases by 2.47% in the first case and decreases by 8.79% in the second. Both settings reduce the lift range and increase the drag range.
+
+In Section 3.1.2, @thummar2021active reports a 4.61% reduction in mean drag at $A=2.294$ and $St=0.7128$. A separate simulation at this setting gives $\overline{C_D}=3.0215$ on our mesh. This corresponds to a reduction of 4.09% over $20<t\le25\,\mathrm{s}$. The mesh and averaging window differ between the two studies.
+
+### Cost function for the rotating cylinder
+
+The optimization uses shorter runs to save time. Each run supplies 2,500 equally spaced samples over $5<t\le10\,\mathrm{s}$. We compute the mean and both extrema from these samples.
+
+How much weight should each term receive? The weights come from an earlier study with a peak inlet speed of 1 m/s. They gave comparable **changes** in the four contributions for that initial design. The table shows the spread of the middle half of those eight values. The difference between the 75th and 25th percentiles is the interquartile range.
+
+| Quantity | Interquartile range | Weight | Weighted range |
+|:--|--:|--:|--:|
+| $\overline{C_D}$ | 0.0206 | 1 | 0.0206 |
+| $\lvert\overline{C_L}\rvert$ | 0.00561 | 4 | 0.0224 |
+| $\Delta C_D$ | 0.0293 | 0.70 | 0.0205 |
+| $\Delta C_L$ | 0.311 | 0.07 | 0.0218 |
+
+We keep these weights for the new inlet speed and search range. The four contributions can now vary by different amounts. Our dimensionless cost is
+
+$$
+J(A,St)=\overline{C_D}+4\left|\overline{C_L}\right|
++0.70\,\Delta C_D+0.07\,\Delta C_L.
+$$
+
+The second term penalizes a persistent transverse force. The last two terms penalize oscillations. This choice leaves out the power required for rotation.
+
+### From one input to two
+
+Previously, one number specified a prediction location. Now a location is a point in the amplitude–frequency plane. Each point still gives **one scalar cost**. We use one Gaussian process for the entire surface.
+
+For simulation $i$ we write $\mathbf x_i=(A_i,St_i)^\top$ and $y_i=J(\mathbf x_i)$. After $N$ simulations we have
+
+$$
+\mathbf X=\begin{pmatrix}
+A_1 & St_1\\
+\vdots & \vdots\\
+A_N & St_N
+\end{pmatrix}\in\mathbb R^{N\times 2},
+\qquad
+\mathbf y=(y_1,\ldots,y_N)^\top.
+$$
+
+In one dimension the kernel uses the squared difference between two inputs. In two dimensions the squared distance includes both coordinates. Each coordinate can have its own length scale,
+
+$$
+r_{ij}^2=\frac{(A_i-A_j)^2}{\ell_A^2}
++\frac{(St_i-St_j)^2}{\ell_{St}^2},
+\qquad
+K_{ij}=k(\mathbf x_i,\mathbf x_j)=s_f^2\exp\left(-\frac{r_{ij}^2}{2}\right).
+$$
+
+For example, two simulations at the same amplitude differ only in frequency. A small $\ell_{St}$ then makes their correlation decay rapidly with frequency separation. With more inputs, each additional coordinate contributes one more term to $r_{ij}^2$.
+
+The [code lab](bayesian_optimization_code.py) divides each input by the width of its search interval. BoTorch receives $A/3.5$ and $St/1.4$, both in $[0,1]$. Each normalized length scale starts at $0.22$. This corresponds to 22% of the respective search interval. In the original coordinates, the initial length scales are
+
+$$
+\begin{aligned}
+\ell_A^{(0)} &= 0.22 \cdot 3.5 = 0.77,\\
+\ell_{St}^{(0)} &= 0.22 \cdot 1.4 = 0.308.
+\end{aligned}
+$$
+
+The superscript $(0)$ denotes the initial value. Dividing each coordinate and its length scale by the same factor leaves $r_{ij}$ unchanged.
+
+The covariance matrix $\mathbf K$ still has size $N\times N$. Each entry relates two simulations. At a candidate $\mathbf x_*=(A_*,St_*)^\top$ we need the covariance with each observation,
+
+$$
+\mathbf k_*=\begin{pmatrix}
+k(\mathbf x_1,\mathbf x_*)\\
+\vdots\\
+k(\mathbf x_N,\mathbf x_*)
+\end{pmatrix},\qquad
+k_{**}=k(\mathbf x_*,\mathbf x_*).
+$$
+
+The initial prior mean is $m_0=3.4$ and the initial prior standard deviation is $s_f=0.5$. The run shown in the figures kept these values and both length scales fixed. In new searches, the code lab fits the mean, signal variance and both length scales by maximizing the marginal likelihood before each proposal. The two fitted length scales can differ even though they start at the same normalized value.
+
+An observation variance $\eta^2=10^{-6}$ regularizes the training covariance. It does not estimate the error of the CFD model. The block conditioning equations give the mean and variance of the latent cost,
+
+$$
+\begin{aligned}
+\mathbf C &= \mathbf K+\eta^2\mathbf I_N,\\
+m(\mathbf x_*)&=m_0+\mathbf k_*^\top\mathbf C^{-1}(\mathbf y-m_0\mathbf 1_N),\\
+s^2(\mathbf x_*)&=k_{**}-\mathbf k_*^\top\mathbf C^{-1}\mathbf k_*.
+\end{aligned}
+$$
+
+The vector $\mathbf 1_N$ contains $N$ ones. With one observation we have $k_{1*}=s_f^2\rho$ and $C_{11}=s_f^2+\eta^2$. Substitution gives
+
+$$
+\begin{aligned}
+\rho&=\exp(-r_{1*}^2/2),\qquad \alpha=\frac{s_f^2}{s_f^2+\eta^2},\\
+m(\mathbf x_*)&=m_0+\alpha\rho(y_1-m_0),\\
+s^2(\mathbf x_*)&=s_f^2(1-\alpha\rho^2).
+\end{aligned}
+$$
+
+At the observed point $\rho=1$. The variance is small and positive. As $\eta^2$ tends to zero, the mean tends to $y_1$ and the variance vanishes. Far from the observation the prediction approaches the prior.
+
+### Four steps
+
+1. **Initial data.** We sample the parameter space and evaluate the cost. A scrambled Sobol sequence or a Latin hypercube design spreads the points over the domain. The pairs $(\mathbf x_i,y_i)$ form the data set $\mathcal D$.
+2. **Surrogate model.** We condition the Gaussian process on $\mathcal D$. Each candidate has a predictive mean $m$ and a standard deviation $s$.
+3. **Next setting.** We optimize the acquisition function. Exploitation favors low predicted cost. Exploration favors high uncertainty.
+4. **New simulation.** We evaluate the proposed setting and add the result to $\mathcal D$. We return to step 2 while budget remains. Another stopping criterion is a fixed number of evaluations without appreciable improvement.
+
+### Probability of improvement
+
+For deterministic evaluations the best cost so far is $b=\min_i(J(\mathbf x_i))$. We would like to beat it by at least a margin $\xi\ge0$. At one candidate we abbreviate the predictive mean and standard deviation by $m$ and $s$. For $s>0$ the standardized threshold is $z=(b-\xi-m)/s$. With standard normal cumulative distribution $\Phi$ and density $\phi$, we obtain
+
+$$
+\operatorname{PI}(\mathbf x)=\Pr(Y<b-\xi\mid\mathcal D)=\Phi(z).
+$$
+
+We maximize this probability. A likely tiny improvement can win over an unlikely large gain. Increasing $\xi$ makes tiny gains less attractive and can favor more uncertain candidates.
+
+### Expected improvement
+
+How much do we expect to gain beyond the threshold? A cost above it contributes zero. Otherwise the gain is $b-\xi-Y$. Averaging over the predictive distribution gives
+
+$$
+\begin{aligned}
+\operatorname{EI}(\mathbf x)
+&=\mathbb E[\max(0,b-\xi-Y)\mid\mathcal D]\\
+&=\int_{-\infty}^{z}(b-\xi-m-st)\phi(t)\,\mathrm dt\\
+&=(b-\xi-m)\Phi(z)+s\phi(z).
+\end{aligned}
+$$
+
+The last step follows from $\phi'(t)=-t\phi(t)$. We maximize EI. As for PI, the margin $\xi$ sets how much improvement counts. At $s=0$ we can compare the known cost directly with the threshold.
+
+### Confidence bounds
+
+A third strategy considers an optimistic estimate of cost. For minimization we choose the smallest lower confidence bound. For a reward $R=-Y$ we choose the largest upper confidence bound. The reward has mean $-m$ and the same standard deviation $s$.
+
+$$
+\operatorname{LCB}(\mathbf x)=m(\mathbf x)-\kappa s(\mathbf x),\qquad
+\operatorname{UCB}_R(\mathbf x)=-m(\mathbf x)+\kappa s(\mathbf x).
+$$
+
+With $\kappa=0$ we use only the mean. Increasing $\kappa$ gives more weight to uncertainty. Here the bound is a decision rule with a tunable parameter.
+
+![Probability mass, improvement weighted by density and the lower confidence bound.](media/bo-acquisition-light.svg){.light-content width=100%}
+![Probability mass, improvement weighted by density and the lower confidence bound.](media/bo-acquisition-dark.svg){.dark-content width=100%}
+
+For the same Gaussian prediction, the left panel shades the probability of beating the threshold. In the middle, each density value is multiplied by the corresponding positive gain. The purple area is proportional to EI (magnified eightfold for visibility). The right panel marks the optimistic estimate for $\kappa=2$.
+
+### One setting at a time
+
+The cylinder study covers $0\le A\le3.5$ and $0\le St\le1.4$. The first two simulations use the stationary cylinder and the upper corner $(3.5,1.4)$. A Latin hypercube supplies six more settings. These eight short runs are separate from the 25-second examples.
+
+![Three acquisition functions over dimensionless cylinder settings after eight simulations.](media/bo-policies-light.svg){.light-content width=100%}
+![Three acquisition functions over dimensionless cylinder settings after eight simulations.](media/bo-policies-dark.svg){.dark-content width=100%}
+
+The axes show wall speed ratio $A$ and forcing Strouhal number $St$. The dashed line marks natural shedding. The white circles show the first eight simulations. Each star shows the decision of one policy on the same $51\times51$ grid. We use $\xi=0.002$ for PI and EI and $\kappa=2$ for LCB. Bright colors indicate high PI, high EI and low LCB. The LCB scale is nonlinear.
+
+### How does BoTorch choose one setting?
+
+The lab proposes **one setting per update**. Each setting has two coordinates, $A$ and $St$. BoTorch maximizes a reward, so the lab uses $R=-Y$ for a predicted cost $Y$. The reward has mean $-m$ and variance $s^2$. The best observed cost is $b$. With a margin $\xi=0.002$, the reward threshold is $-b+\xi$. The gain is
+
+$$
+G=\max(0,b-\xi-Y)=\max(0,R-(-b+\xi)).
+$$
+
+The lab uses `qLogExpectedImprovement` with $q=1$ in BoTorch 0.18.1. The letter $q$ counts the settings proposed together. BoTorch draws 512 reward samples at a candidate using a Sobol sequence. It computes a smooth approximation to the logarithm of expected improvement.
+
+::: {.callout-note collapse="true"}
+## How does BoTorch compute the smooth approximation?
+
+For a standard normal sample $z_j$, the reward sample is $R_j=-m+sz_j$. With `fat=True` and $\tau=10^{-6}$, the smoothed gain $g_j$ and acquisition value $a$ are
+
+$$
+\begin{aligned}
+u_j&=\frac{R_j-(-b+\xi)}{\tau},\\
+g_j&=\tau\left[\log(1+\exp(u_j))+\frac{0.1}{1+u_j^2}\right],\\
+a(\mathbf x)&=\log\!\left(\frac{1}{512}\sum_{j=1}^{512}g_j\right).
+\end{aligned}
+$$
+
+With one setting, each draw gives one gain. BoTorch evaluates the average in log space for numerical stability.
+:::
+
+### From the prior to the next simulation
+
+BoTorch searches over both coordinates continuously. It uses 256 initial candidates and 12 optimization restarts. Each normalized coordinate lies between 0.02 and 1. The stationary reference already represents both zero axes.
+
+The lab selects the highest scoring restart result at least 0.02 from every observation in the unit square. This separate distance check avoids repeated CFD runs.
+
+![Posterior mean, uncertainty and expected improvement after the initial design.](media/bo-summary-light.svg){.light-content width=100%}
+![Posterior mean, uncertainty and expected improvement after the initial design.](media/bo-summary-dark.svg){.dark-content width=100%}
+
+Bright regions in the left panel have low predicted cost. The nonlinear color scale gives more space to costs between 3 and 3.5. It stays fixed as new results arrive.
+
+The cyan star shows the same proposal in all three panels. Trial 9 uses $A=2.0693$ and $St=0.9641$. The right panel shows analytic EI on the grid. BoTorch uses the continuous search and the sampled approximation above.
+
+![After trial 9 the updated posterior gives a single proposal for trial 10.](media/bo-update-light.svg){.light-content width=100%}
+![After trial 9 the updated posterior gives a single proposal for trial 10.](media/bo-update-dark.svg){.dark-content width=100%}
+
+Trial 9 returns $J=3.2193$. Its star becomes a white circle. We update the Gaussian process with this measurement. The new star marks trial 10 at $A=1.6621$ and $St=0.7745$. The animation shows all twelve decisions through trial 20.
+
+<video class="light-content" controls loop muted playsinline preload="metadata" width="100%" aria-label="Cylinder optimization from prior to 20 simulations"><source src="media/bo-search-light.mp4" type="video/mp4"></video>
+<video class="dark-content" controls loop muted playsinline preload="metadata" width="100%" aria-label="Cylinder optimization from prior to 20 simulations"><source src="media/bo-search-dark.mp4" type="video/mp4"></video>
+
+### How did the best cost change? {#cost-history}
+
+The lowest cost after $n$ trials is $b_n=\min_{1\le i\le n}J(\mathbf x_i)$. A step down means that a simulation improved on the previous best. The blue curve follows the [sequential search](cylinder_sequential.csv){download="cylinder_sequential.csv"} from the animation.
+
+![Best cost after each update and the evaluated settings. The star marks the lowest cost.](media/bo-history-light.svg){.light-content width=100%}
+![Best cost after each update and the evaluated settings. The star marks the lowest cost.](media/bo-history-dark.svg){.dark-content width=100%}
+
+After the eight initial simulations, the best cost is 3.1150. It falls to 3.0811 at trial 12 and to 3.0615 at trial 16.
+
+With more computing resources, several simulations can run in parallel to reduce the total waiting time.
+
+### What did the simulations tell us?
+
+![Twenty evaluated costs and the final Gaussian process estimate of the cost landscape.](media/bo-landscape-light.svg){.light-content width=100%}
+![Twenty evaluated costs and the final Gaussian process estimate of the cost landscape.](media/bo-landscape-dark.svg){.dark-content width=100%}
+
+Both panels use the same nonlinear color scale. The left ring marks the lowest measured cost. The right ring marks the lowest predicted mean on the grid, near $A=2.94$ and $St=1.036$. We have no simulation at that exact setting.
+
+Trial 16 gave the lowest cost among the 20 settings. Its wall speed ratio was $A=3.0960$ and its Strouhal number was $St=1.0482$. The forcing frequency was 10.482 Hz. The table uses the interval $5<t\le10\,\mathrm{s}$ for all settings.
+
+| Setting | $\overline{C_D}$ | $\lvert\overline{C_L}\rvert$ | $\Delta C_D$ | $\Delta C_L$ | $J$ |
+|:--|--:|--:|--:|--:|--:|
+| Stationary | 3.15002 | 0.00980 | 0.03109 | 1.63293 | 3.32528 |
+| Trial 16, lowest cost | 2.86871 | 0.00101 | 0.11758 | 1.52000 | 3.06147 |
+| Trial 15, lowest drag | 2.84558 | 0.00802 | 0.14447 | 1.57759 | 3.08923 |
+| Sample 2, outside the search | 2.87707 | 0.00233 | 0.11400 | 1.31472 | 3.05821 |
+
+Trial 16 reduces the cost by 7.93% and mean drag by 8.93%. Trial 15 reduces mean drag by 9.66%. Its larger force fluctuations and mean lift raise the cost.
+
+Why does sample 2 score slightly better than trial 16? It is the second random example from the force plots, at $A=3.0051$ and $St=0.9763$. Over the same interval $5<t\le10\,\mathrm{s}$, its mean drag is higher. Its smaller lift range saves about 0.0144 in the cost. The two fluctuation penalties together outweigh the difference in mean forces. The net advantage is only 0.00326. The search can identify the best of its 20 trials without finding the global minimum.
+
+The simulations use 1,824 cells and a time step of 0.002 s. The results describe this mesh and the interval $5<t\le10\,\mathrm{s}$. A different averaging window can change the mean lift and the ranking. A finer mesh would help us assess the accuracy of the predicted drag reduction.
+
+### How does the best setting compare with the stationary cylinder? {#cylinder-comparison}
+
+We repeat trial 16 with $A=3.0960$ and $St=1.0482$ for 25 seconds. The stationary cylinder has the same inlet profile, mesh and time step. The [force histories](cylinder_comparison.csv){download="cylinder_comparison.csv"} cover the final five seconds. The plot shows the last second so that individual oscillations are visible.
+
+![Lift and drag during the final second for the stationary cylinder and the lowest-cost BoTorch setting.](media/bo-comparison-light.svg){.light-content width=100%}
+![Lift and drag during the final second for the stationary cylinder and the lowest-cost BoTorch setting.](media/bo-comparison-dark.svg){.dark-content width=100%}
+
+The dashed lines show the mean drag over $20<t\le25\,\mathrm{s}$. Trial 16 reduces mean drag by 8.99% relative to the stationary cylinder. This agrees closely with the 8.93% reduction in the shorter run. The lift range falls by 8.34%, while the drag range grows to 3.81 times its stationary value.
+
+The combined cost falls by 9.35%. Sample 2 still has a lower cost than trial 16 ($3.0454$ versus $3.0853$), mainly because its lift fluctuates less.
+
+## References
+
+::: {#refs}
+:::
